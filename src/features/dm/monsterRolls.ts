@@ -1,4 +1,6 @@
 import type { MonsterTraitEntry } from "../../data/monsters";
+import { MONSTER_PROFICIENCIES } from "../../data/monsterProficiencies";
+import { SKILLS_5E } from "../../data/rulesets/5e/skills";
 import { abilityModifier, ABILITY_LABELS } from "../characters/characterCalculations";
 import type { AbilityScoreKey } from "../../types/models";
 import { parseDiceExpression, rollDie, rollExpression, type RollResult } from "../dice/diceEngine";
@@ -68,6 +70,29 @@ export type ParsedEntry = {
   components: ActionComponent[];
   /** e.g. a legendary "makes a Wisdom (Perception) check". */
   check: { ability: AbilityScoreKey; skill: string } | null;
+  /** Parsed "Spellcasting" / "Innate Spellcasting" trait or action. */
+  spellcasting: ParsedSpellcasting | null;
+};
+
+export type SpellGroup = {
+  /** Stable id for tracking uses, e.g. "1st level", "3/day each". */
+  key: string;
+  label: string;
+  /**
+   * How uses are counted: `slots` = a shared pool for the whole group
+   * (2014 "1st level (4 slots)"), `each` = every spell has its own uses
+   * ("3/day each"), `atWill` = unlimited.
+   */
+  kind: "slots" | "each" | "atWill";
+  uses: number;
+  spells: string[];
+};
+
+export type ParsedSpellcasting = {
+  ability: AbilityScoreKey | null;
+  saveDc: number | null;
+  attackBonus: number | null;
+  groups: SpellGroup[];
 };
 
 const ABILITY_NAMES: Record<string, AbilityScoreKey> = {
@@ -195,6 +220,80 @@ function parseComponents(text: string, attackNames: string[], ownName: string): 
   return found;
 }
 
+const ORDINAL_LEVEL = /^(\d+)(?:st|nd|rd|th) level\s*\((\d+) slots?\)$/i;
+const PER_DAY = /^(\d+)\/day(\s+each)?$/i;
+
+function splitSpellList(list: string): string[] {
+  return list
+    .split(",")
+    // "mage armor*" marks spells cast before combat; the footnote isn't part of the name.
+    .map((spell) => spell.replace(/\*+/g, "").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+/**
+ * Reads the spell list out of a 2014 or 2024 SRD spellcasting entry:
+ * save DC, spell attack bonus (2014 only -- 2024 stat blocks give spell
+ * attacks their own actions), and each "At will" / "N/day each" / "Nth level
+ * (N slots)" line. Returns null if no spell lines were found.
+ */
+export function parseSpellcasting(name: string, description: string): ParsedSpellcasting | null {
+  if (!/spellcasting/i.test(name)) return null;
+  const text = normalizeDashes(description);
+  const abilityMatch = text.match(new RegExp(`(${ABILITY_PATTERN})`, "i"));
+  const dcMatch = text.match(/spell save DC (\d+)/i);
+  const attackMatch = text.match(/([+-]\s*\d+) to hit with spell attacks/i);
+
+  const groups: SpellGroup[] = [];
+  for (const rawLine of text.split("\n")) {
+    // "* 1st level (4 slots): a, b"  |  "At will: a, b"  |  "- **2/Day Each:** A, B"
+    const line = rawLine.replace(/^\s*[-*•]\s*/, "").replace(/\*\*/g, "").trim();
+    const colon = line.indexOf(":");
+    if (colon <= 0) continue;
+    const head = line.slice(0, colon).trim();
+    const spells = splitSpellList(line.slice(colon + 1));
+    if (spells.length === 0) continue;
+
+    if (/^(cantrips\s*\(at will\)|at will)$/i.test(head)) {
+      groups.push({ key: head.toLowerCase(), label: /cantrip/i.test(head) ? "Cantrips" : "At will", kind: "atWill", uses: 0, spells });
+      continue;
+    }
+    const slots = head.match(ORDINAL_LEVEL);
+    if (slots) {
+      const level = head.replace(/\s*\(.*$/, "");
+      groups.push({ key: level.toLowerCase(), label: level, kind: "slots", uses: parseInt(slots[2], 10), spells });
+      continue;
+    }
+    const perDay = head.match(PER_DAY);
+    if (perDay) {
+      const uses = parseInt(perDay[1], 10);
+      // "1/day: a, b" without "each" is still one use per spell in SRD wording
+      // only when a single spell is listed; otherwise it's a shared pool.
+      const each = !!perDay[2] || spells.length === 1;
+      groups.push({
+        key: head.toLowerCase(),
+        label: `${uses}/day${each && perDay[2] ? " each" : ""}`,
+        kind: each ? "each" : "slots",
+        uses,
+        spells,
+      });
+    }
+  }
+  if (groups.length === 0) return null;
+
+  return {
+    ability: abilityMatch ? ABILITY_NAMES[abilityMatch[1].toLowerCase()] : null,
+    saveDc: dcMatch ? parseInt(dcMatch[1], 10) : null,
+    attackBonus: attackMatch ? parseInt(attackMatch[1].replace(/\s+/g, ""), 10) : null,
+    groups,
+  };
+}
+
+/** Key in a creature's used-abilities map for one spell group or spell. */
+export function spellUseKey(entryName: string, group: SpellGroup, spell?: string): string {
+  return spell ? `${entryName}#${group.key}#${spell}` : `${entryName}#${group.key}`;
+}
+
 function entryBaseName(name: string): string {
   return name.replace(/\s*\((?:Recharge|Recharges|\d+\/Day)[^)]*\)\s*$/i, "").trim();
 }
@@ -228,6 +327,7 @@ export function parseEntry(entry: MonsterTraitEntry, attackNames: string[] = [])
     limit: parseLimit(entry.name),
     components,
     check: parseCheck(text),
+    spellcasting: parseSpellcasting(entry.name, entry.description),
   };
 }
 
@@ -287,17 +387,59 @@ export function rollMonsterD20(
   return { ...result, natural: raw.used };
 }
 
+/**
+ * A catalog monster's saving throw bonus: the stat block's listed value when
+ * it's proficient, otherwise the plain ability modifier. `slug` is null for
+ * homebrew/ad-hoc creatures, which have no listed proficiencies.
+ */
+export function monsterSaveBonus(
+  slug: string | null | undefined,
+  scores: MonsterScores,
+  ability: AbilityScoreKey
+): { bonus: number; proficient: boolean } {
+  const listed = slug ? MONSTER_PROFICIENCIES[slug]?.saves[ability] : undefined;
+  if (listed !== undefined) return { bonus: listed, proficient: true };
+  return { bonus: monsterModifier(scores, ability), proficient: false };
+}
+
+export type MonsterSkill = { id: string; name: string; ability: AbilityScoreKey; bonus: number };
+
+/** The skills a catalog monster's stat block lists, with their total bonus. */
+export function monsterSkills(slug: string | null | undefined): MonsterSkill[] {
+  const listed = slug ? MONSTER_PROFICIENCIES[slug]?.skills : undefined;
+  if (!listed) return [];
+  const skills: MonsterSkill[] = [];
+  for (const [key, bonus] of Object.entries(listed)) {
+    const def = SKILLS_5E.find((s) => s.id === key.replace(/_/g, "-"));
+    if (def) skills.push({ id: def.id, name: def.name, ability: def.ability, bonus });
+  }
+  return skills.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function rollMonsterCheck(
   creatureName: string,
   scores: MonsterScores,
   ability: AbilityScoreKey,
   kind: "check" | "save",
   extraBonus = 0,
+  advantageMode: AdvantageMode = "normal",
+  slug: string | null = null
+): MonsterRollOutcome {
+  const save = kind === "save" ? monsterSaveBonus(slug, scores, ability) : null;
+  const mod = (save ? save.bonus : monsterModifier(scores, ability)) + extraBonus;
+  const label = `${creatureName}: ${ABILITY_LABELS[ability]} ${kind === "save" ? "Save" : "Check"}`;
+  const modLabel = save?.proficient ? `${ABILITY_LABELS[ability]} save` : ABILITY_LABELS[ability];
+  return rollMonsterD20(label, mod, modLabel, advantageMode);
+}
+
+/** A skill check using the stat block's listed skill bonus. */
+export function rollMonsterSkill(
+  creatureName: string,
+  skill: MonsterSkill,
+  extraBonus = 0,
   advantageMode: AdvantageMode = "normal"
 ): MonsterRollOutcome {
-  const mod = monsterModifier(scores, ability) + extraBonus;
-  const label = `${creatureName}: ${ABILITY_LABELS[ability]} ${kind === "save" ? "Save" : "Check"}`;
-  return rollMonsterD20(label, mod, ABILITY_LABELS[ability], advantageMode);
+  return rollMonsterD20(`${creatureName}: ${skill.name}`, skill.bonus + extraBonus, skill.name, advantageMode);
 }
 
 export function rollMonsterInitiative(

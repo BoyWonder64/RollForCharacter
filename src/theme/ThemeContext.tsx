@@ -13,6 +13,8 @@ import type { CustomThemeConfig } from "./pixelKits";
 import { getCharacter, updateCharacter } from "../features/characters/characterRepo";
 import { BOX_ALPHA } from "./alpha";
 import { FONT_CHOICES, type FontChoiceId } from "./fonts";
+import { useSupporter } from "../features/supporter/SupporterContext";
+import { effectiveThemeFamily } from "../features/supporter/entitlements";
 
 export type ThemePreference = ThemeMode | "system";
 
@@ -21,6 +23,7 @@ const FAMILY_STORAGE_KEY = "rollforcharacter.themeFamily";
 const FONT_STORAGE_KEY = "rollforcharacter.fontChoice";
 const CUSTOM_THEME_STORAGE_KEY = "rollforcharacter.customTheme";
 const BOXES_STORAGE_KEY = "rollforcharacter.transparentBoxes";
+const BACKGROUND_IMAGES_STORAGE_KEY = "rollforcharacter.backgroundImages";
 const ACTIVE_CHARACTER_STORAGE_KEY = "rollforcharacter.activeCharacterId";
 const DEFAULT_FAMILY: ThemeFamilyId = "classic";
 const DEFAULT_FONT_CHOICE: FontChoiceId = "auto";
@@ -56,6 +59,9 @@ type ThemeContextValue = {
   /** Whether bordered boxes let the themed backdrop show through (default on). */
   transparentBoxes: boolean;
   setTransparentBoxes: (value: boolean) => void;
+  /** Whether themes draw their background images/scenery (default on). */
+  backgroundImages: boolean;
+  setBackgroundImages: (value: boolean) => void;
 };
 
 // Exported so a character-scoped screen can nest a second Provider (see
@@ -71,11 +77,16 @@ export function resolveTheme(
   mode: ThemeMode,
   fontChoice: FontChoiceId,
   custom: CustomThemeConfig = DEFAULT_CUSTOM_THEME,
-  transparentBoxes = true
+  transparentBoxes = true,
+  backgroundImages = true
 ): Theme {
   const familyTheme = buildTheme(family, mode, custom);
+  const imagery = backgroundImages
+    ? null
+    : { backdrop: undefined, backgroundArt: undefined, screenBackground: familyTheme.colors.background };
   return {
     ...familyTheme,
+    ...imagery,
     boxAlpha: transparentBoxes ? BOX_ALPHA : 1,
     displayFontFamily:
       fontChoice === "auto" ? familyTheme.displayFontFamily : FONT_CHOICES[fontChoice].fontFamily,
@@ -84,12 +95,14 @@ export function resolveTheme(
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemScheme = useColorScheme();
+  const { unlocked } = useSupporter();
   const [preference, setPreference] = useState<ThemePreference>("system");
   const [defaultFamily, setDefaultFamily] = useState<ThemeFamilyId>(DEFAULT_FAMILY);
   const [defaultFontChoice, setDefaultFontChoice] = useState<FontChoiceId>(DEFAULT_FONT_CHOICE);
   const [active, setActive] = useState<ActiveCharacterLook | null>(null);
   const [customTheme, setCustomThemeState] = useState<CustomThemeConfig>(DEFAULT_CUSTOM_THEME);
   const [transparentBoxes, setTransparentBoxesState] = useState(true);
+  const [backgroundImages, setBackgroundImagesState] = useState(true);
 
   useEffect(() => {
     AsyncStorage.getItem(MODE_STORAGE_KEY).then((stored) => {
@@ -111,6 +124,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
     AsyncStorage.getItem(BOXES_STORAGE_KEY).then((stored) => {
       if (stored === "false") setTransparentBoxesState(false);
+    });
+    AsyncStorage.getItem(BACKGROUND_IMAGES_STORAGE_KEY).then((stored) => {
+      if (stored === "false") setBackgroundImagesState(false);
     });
     AsyncStorage.getItem(CUSTOM_THEME_STORAGE_KEY).then((stored) => {
       if (!stored) return;
@@ -196,6 +212,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(BOXES_STORAGE_KEY, String(next)).catch(() => {});
   }
 
+  function updateBackgroundImages(next: boolean) {
+    setBackgroundImagesState(next);
+    AsyncStorage.setItem(BACKGROUND_IMAGES_STORAGE_KEY, String(next)).catch(() => {});
+  }
+
   function updateFontChoice(next: FontChoiceId) {
     if (active) {
       setActive({ ...active, fontChoice: next });
@@ -206,15 +227,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(FONT_STORAGE_KEY, next).catch(() => {});
   }
 
-  const family: ThemeFamilyId = active?.themeFamily ?? defaultFamily;
+  // A saved paid theme shows as the free fallback while locked; the saved
+  // choice itself is kept so restoring the purchase brings it back.
+  const family: ThemeFamilyId = effectiveThemeFamily(active?.themeFamily ?? defaultFamily, unlocked);
   const fontChoice: FontChoiceId = active?.fontChoice ?? defaultFontChoice;
 
   const resolvedMode: ThemeMode =
     preference === "system" ? (systemScheme === "dark" ? "dark" : "light") : preference;
 
   const theme = useMemo<Theme>(
-    () => resolveTheme(family, resolvedMode, fontChoice, customTheme, transparentBoxes),
-    [family, resolvedMode, fontChoice, customTheme, transparentBoxes]
+    () => resolveTheme(family, resolvedMode, fontChoice, customTheme, transparentBoxes, backgroundImages),
+    [family, resolvedMode, fontChoice, customTheme, transparentBoxes, backgroundImages]
   );
 
   const value = useMemo(
@@ -235,8 +258,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       setCustomTheme: updateCustomTheme,
       transparentBoxes,
       setTransparentBoxes: updateTransparentBoxes,
+      backgroundImages,
+      setBackgroundImages: updateBackgroundImages,
     }),
-    [theme, preference, family, fontChoice, defaultFamily, defaultFontChoice, active, customTheme, transparentBoxes]
+    [
+      theme,
+      preference,
+      family,
+      fontChoice,
+      defaultFamily,
+      defaultFontChoice,
+      active,
+      customTheme,
+      transparentBoxes,
+      backgroundImages,
+    ]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

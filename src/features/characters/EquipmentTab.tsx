@@ -1,5 +1,5 @@
 import { attunementCap } from "./homebrewRules";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PixelFrameOverlay, SectionHeading } from "../../components/PixelFrame";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../../components/AppText";
@@ -7,12 +7,15 @@ import { useFocusEffect } from "expo-router";
 import { useTheme } from "../../theme/ThemeContext";
 import type { Theme } from "../../theme/colors";
 import type { Character } from "../../types/models";
+import { isHomebrewRuleset, type ArmorDefinition, type WeaponDefinition } from "../../data/rulesets";
 import {
   addArmorFromCatalog,
+  addArmorFromHomebrew,
   addCustomArmor,
   addCustomWeapon,
   addGearItem,
   addWeaponFromCatalog,
+  addWeaponFromHomebrew,
   describeArmorAc,
   describeAttackBonus,
   describeWeaponDamage,
@@ -21,7 +24,10 @@ import {
   listCharacterArmor,
   listCharacterWeapons,
   listGearItems,
+  listHomebrewArmorDefinitions,
+  listHomebrewWeaponDefinitions,
   listWeaponCatalog,
+  parseHomebrewGearId,
   parseWeaponProperties,
   removeCharacterArmor,
   removeCharacterWeapon,
@@ -59,8 +65,19 @@ export function EquipmentTab({ character, onChanged }: { character: Character; o
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
-  const weaponCatalog = useMemo(() => listWeaponCatalog(character.ruleset), [character.ruleset]);
-  const armorCatalog = useMemo(() => listArmorCatalog(character.ruleset), [character.ruleset]);
+  // The Homebrew ruleset has no built-in gear: its pickers list the homebrew
+  // library instead (reloaded when a picker opens, so new entries show up).
+  const homebrewRuleset = isHomebrewRuleset(character.ruleset);
+  const [homebrewWeapons, setHomebrewWeapons] = useState<WeaponDefinition[]>([]);
+  const [homebrewArmor, setHomebrewArmor] = useState<ArmorDefinition[]>([]);
+  const weaponCatalog = useMemo(
+    () => (homebrewRuleset ? homebrewWeapons : listWeaponCatalog(character.ruleset)),
+    [homebrewRuleset, homebrewWeapons, character.ruleset]
+  );
+  const armorCatalog = useMemo(
+    () => (homebrewRuleset ? homebrewArmor : listArmorCatalog(character.ruleset)),
+    [homebrewRuleset, homebrewArmor, character.ruleset]
+  );
   const weaponProficiencies = useMemo(
     () => effectiveWeaponProficienciesForCharacter(character),
     [character]
@@ -74,6 +91,24 @@ export function EquipmentTab({ character, onChanged }: { character: Character; o
   const [newGearDescription, setNewGearDescription] = useState("");
   const [addWeaponOpen, setAddWeaponOpen] = useState(false);
   const [addArmorOpen, setAddArmorOpen] = useState(false);
+
+  useEffect(() => {
+    if (!homebrewRuleset || !addWeaponOpen) return;
+    let active = true;
+    listHomebrewWeaponDefinitions().then((defs) => active && setHomebrewWeapons(defs));
+    return () => {
+      active = false;
+    };
+  }, [homebrewRuleset, addWeaponOpen]);
+
+  useEffect(() => {
+    if (!homebrewRuleset || !addArmorOpen) return;
+    let active = true;
+    listHomebrewArmorDefinitions().then((defs) => active && setHomebrewArmor(defs));
+    return () => {
+      active = false;
+    };
+  }, [homebrewRuleset, addArmorOpen]);
   const [addMagicItemOpen, setAddMagicItemOpen] = useState(false);
   const [feats, setFeats] = useState<Awaited<ReturnType<typeof listCharacterFeats>>>([]);
   const featEffects = useMemo(() => aggregateFeatEffects(feats), [feats]);
@@ -129,7 +164,9 @@ export function EquipmentTab({ character, onChanged }: { character: Character; o
   }
 
   async function handlePickWeapon(catalogId: string) {
-    await addWeaponFromCatalog(characterId, character.ruleset, catalogId);
+    const homebrewId = parseHomebrewGearId(catalogId);
+    if (homebrewId !== null) await addWeaponFromHomebrew(characterId, homebrewId);
+    else await addWeaponFromCatalog(characterId, character.ruleset, catalogId);
     setAddWeaponOpen(false);
     refreshWeapons();
   }
@@ -160,7 +197,9 @@ export function EquipmentTab({ character, onChanged }: { character: Character; o
   }
 
   async function handlePickArmor(catalogId: string) {
-    await addArmorFromCatalog(characterId, character.ruleset, catalogId);
+    const homebrewId = parseHomebrewGearId(catalogId);
+    if (homebrewId !== null) await addArmorFromHomebrew(characterId, homebrewId);
+    else await addArmorFromCatalog(characterId, character.ruleset, catalogId);
     setAddArmorOpen(false);
     refreshArmor();
   }

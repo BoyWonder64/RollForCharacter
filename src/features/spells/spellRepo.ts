@@ -17,6 +17,7 @@ export async function listSpellsForCharacter(characterId: number) {
       concentration: spells.concentration,
       ritual: spells.ritual,
       description: spells.description,
+      icon: spells.icon,
       prepared: characterSpells.prepared,
       characterSpellId: characterSpells.id,
     })
@@ -56,21 +57,38 @@ export async function listSpellCatalog(filter?: {
   });
 }
 
+export type CustomSpellExtras = { description?: string; icon?: string };
+
+/**
+ * Adds a spell the player typed in by name. A catalog spell with that name is
+ * reused as-is (its text and school icon win). Otherwise a custom row is
+ * created, or an earlier custom row with that name is reused and given any
+ * new description/icon.
+ */
 export async function addSpellToCharacter(
   characterId: number,
   spellName: string,
-  level: number
+  level: number,
+  extras: CustomSpellExtras = {}
 ) {
   const existing = await db
     .select()
     .from(spells)
     .where(eq(spells.name, spellName));
+  const catalogMatch = existing.find((s) => s.slug !== null || s.sourceKey === "homebrew");
+  const customMatch = existing.find((s) => s.slug === null && s.sourceKey !== "homebrew");
+  const description = extras.description?.trim() ?? "";
+  const icon = extras.icon ?? "";
 
-  const spell =
-    existing[0] ??
-    (
-      await db.insert(spells).values({ name: spellName, level }).returning()
-    )[0];
+  let spell = catalogMatch ?? customMatch;
+  if (!spell) {
+    [spell] = await db.insert(spells).values({ name: spellName, level, description, icon }).returning();
+  } else if (spell === customMatch && (description || icon)) {
+    await db
+      .update(spells)
+      .set({ ...(description ? { description } : {}), ...(icon ? { icon } : {}) })
+      .where(eq(spells.id, spell.id));
+  }
 
   await db.insert(characterSpells).values({
     characterId,
@@ -130,6 +148,8 @@ export type HomebrewSpellInput = {
   ritual?: boolean;
   classes?: string[];
   description?: string;
+  /** CampaignItemIconId, or "" to show the school icon. */
+  icon?: string;
 };
 
 export async function createHomebrewSpell(input: HomebrewSpellInput): Promise<number> {
@@ -147,6 +167,7 @@ export async function createHomebrewSpell(input: HomebrewSpellInput): Promise<nu
       ritual: input.ritual ?? false,
       classes: (input.classes ?? []).join(","),
       description: input.description ?? "",
+      icon: input.icon ?? "",
       sourceKey: "homebrew",
       sourceName: "Homebrew",
     })
@@ -171,6 +192,7 @@ export async function updateHomebrewSpell(id: number, input: HomebrewSpellInput)
       ritual: input.ritual ?? false,
       classes: (input.classes ?? []).join(","),
       description: input.description ?? "",
+      icon: input.icon ?? "",
     })
     .where(eq(spells.id, id));
 }

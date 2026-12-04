@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text, TextInput } from "./AppText";
+import { PixelFrameOverlay, SectionHeading } from "./PixelFrame";
 import { abilityModifier } from "../features/characters/characterCalculations";
 import {
   clearAllInitiative,
@@ -9,6 +10,11 @@ import {
   type DmCreatureRow,
   type MonsterCatalogRow,
 } from "../features/dm/dmCreatureRepo";
+import {
+  clearInitiativeState,
+  loadInitiativeState,
+  saveInitiativeState,
+} from "../features/dm/initiativeState";
 import { rollMonsterInitiative } from "../features/dm/monsterRolls";
 import type { RollSink } from "../features/dm/rollLog";
 import type { Character } from "../types/models";
@@ -53,6 +59,25 @@ export function DmInitiativeTracker({
   const [group, setGroup] = useState(false);
   const [round, setRound] = useState(1);
   const [turnKey, setTurnKey] = useState<string | null>(null);
+  // Don't write the defaults back over the saved state before it has loaded.
+  const loaded = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadInitiativeState().then((state) => {
+      if (cancelled) return;
+      setRound(state.round);
+      setTurnKey(state.turnKey);
+      loaded.current = true;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (loaded.current) saveInitiativeState({ round, turnKey });
+  }, [round, turnKey]);
 
   const combatants: Combatant[] = [
     ...characters.map<Combatant>((c) => ({
@@ -116,6 +141,7 @@ export function DmInitiativeTracker({
 
   async function handleReset() {
     await clearAllInitiative();
+    await clearInitiativeState();
     setRound(1);
     setTurnKey(null);
     onChanged();
@@ -174,7 +200,7 @@ export function DmInitiativeTracker({
   return (
     <View style={styles.section}>
       <View style={styles.headerRow}>
-        <Text style={styles.sectionTitle}>Initiative · Round {round}</Text>
+        <SectionHeading title={`Initiative · Round ${round}`} textStyle={styles.sectionTitle} />
         <View style={styles.row}>
           <Pressable style={styles.secondaryButton} onPress={handleReset}>
             <Text style={styles.secondaryButtonText}>Reset</Text>
@@ -192,6 +218,7 @@ export function DmInitiativeTracker({
       </View>
 
       <View style={styles.card}>
+        <PixelFrameOverlay />
         <View style={[styles.row, { flexWrap: "wrap" }]}>
           <Pressable
             style={[styles.primaryButton, creatures.every((c) => c.initiative !== null) && styles.disabled]}

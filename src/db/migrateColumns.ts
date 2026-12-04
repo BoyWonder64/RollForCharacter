@@ -21,6 +21,10 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
   { table: "dm_creatures", column: "initiative", definition: "INTEGER" },
   { table: "dm_creatures", column: "conditions", definition: "TEXT NOT NULL DEFAULT ''" },
   { table: "dm_creatures", column: "used_abilities", definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: "character_resource_uses", column: "locked_long_rests", definition: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "character_resource_uses", column: "choice", definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: "characters", column: "race_lineage", definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: "spells", column: "icon", definition: "TEXT NOT NULL DEFAULT ''" },
   { table: "characters", column: "ruleset", definition: "TEXT NOT NULL DEFAULT '5e'" },
   { table: "characters", column: "background", definition: "TEXT NOT NULL DEFAULT ''" },
   {

@@ -3,7 +3,6 @@ import { PixelFrameOverlay } from "../../../components/PixelFrame";
 import { Alert, FlatList, Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "../../../components/AppText";
 import { router, useFocusEffect } from "expo-router";
-import { AdBanner } from "../../../components/ads/AdBanner";
 import { deleteCharacter, listCharacters } from "../../../features/characters/characterRepo";
 import { listCharacterClasses } from "../../../features/characters/characterClassRepo";
 import { formatMulticlassLabel } from "../../../features/characters/multiclass";
@@ -12,6 +11,13 @@ import { getRulesetCatalog } from "../../../data/rulesets";
 import type { Character, CharacterClass } from "../../../types/models";
 import { duplicateCharacter } from "../../../features/dev/devTools";
 import { useDeveloperMode } from "../../../features/settings/DeveloperModeContext";
+import { useSupporter } from "../../../features/supporter/SupporterContext";
+import {
+  CHARACTER_LIMIT_MESSAGE,
+  FREE_CHARACTER_LIMIT,
+  canCreateCharacter,
+  freeSlotsLeftAfterCreate,
+} from "../../../features/supporter/entitlements";
 import { useTheme } from "../../../theme/ThemeContext";
 import type { Theme } from "../../../theme/colors";
 import { withAlpha } from "../../../theme/alpha";
@@ -19,6 +25,7 @@ import { withAlpha } from "../../../theme/alpha";
 export default function CharacterListScreen() {
   const theme = useTheme();
   const { developerMode } = useDeveloperMode();
+  const supporter = useSupporter();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [classRowsById, setClassRowsById] = useState<Record<number, CharacterClass[]>>({});
@@ -38,7 +45,7 @@ export default function CharacterListScreen() {
 
   // Re-fetching on focus covers both "opening" (first mount) and
   // "closing" (returning from a character's sheet) at this single
-  // screen boundary -- the ad banner below lives only here.
+  // screen boundary.
   useFocusEffect(
     useCallback(() => {
       // Defer past the tab-switch paint so the tap feels instant.
@@ -46,6 +53,13 @@ export default function CharacterListScreen() {
       return () => clearTimeout(t);
     }, [refresh])
   );
+
+  /** True when allowed; otherwise explains the free limit and offers the unlock. */
+  function checkCanCreate(): boolean {
+    if (canCreateCharacter(characters.length, supporter.unlocked)) return true;
+    supporter.promptUnlock(CHARACTER_LIMIT_MESSAGE);
+    return false;
+  }
 
   // Developer mode only: long-press offers Duplicate (to test risky changes
   // on a copy) or Delete.
@@ -55,6 +69,7 @@ export default function CharacterListScreen() {
       {
         text: "Duplicate",
         onPress: async () => {
+          if (!checkCanCreate()) return;
           await duplicateCharacter(character.id);
           refresh();
         },
@@ -84,14 +99,28 @@ export default function CharacterListScreen() {
 
   return (
     <View style={styles.container}>
-      <AdBanner placement="top" />
-
       <View style={styles.content}>
         <View style={styles.headerRow}>
           <Text style={styles.title}>Your Characters</Text>
           <Pressable
             style={styles.createButton}
-            onPress={() => router.push("/(tabs)/characters/new")}
+            onPress={() => {
+              if (!checkCanCreate()) return;
+              const openWizard = () => router.push("/(tabs)/characters/new");
+              const slotsLeft = freeSlotsLeftAfterCreate(characters.length, supporter.unlocked);
+              if (slotsLeft !== null) {
+                const remaining =
+                  slotsLeft === 0
+                    ? "This will be your last free character."
+                    : `After this one you'll have ${slotsLeft} free character slot left.`;
+                supporter.offerUpgrade(
+                  `${remaining} The free version holds ${FREE_CHARACTER_LIMIT} characters. Want unlimited? Get the Supporter Edition.`,
+                  openWizard,
+                );
+              } else {
+                openWizard();
+              }
+            }}
           >
             <Text style={styles.createButtonText}>+ New</Text>
           </Pressable>

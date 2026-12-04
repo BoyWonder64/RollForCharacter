@@ -1,9 +1,9 @@
-import { addCampaignItem, addCampaignNote } from "../../characters/campaignRepo";
-import { createCharacter, getCharacter, updateCharacter } from "../../characters/characterRepo";
-import { addCustomFeat } from "../../characters/featRepo";
-import { addArmorFromCatalog, addCustomWeapon, addGearItem, addWeaponFromCatalog } from "../../characters/gearRepo";
-import { addCustomMagicItem } from "../../characters/magicItemRepo";
-import { addCustomResource, setResourceOverride } from "../../characters/resourceRepo";
+import { addCampaignItem, addCampaignNote } from "../campaignRepo";
+import { createCharacter, getCharacter, updateCharacter } from "../characterRepo";
+import { addCustomFeat } from "../featRepo";
+import { addArmorFromCatalog, addCustomWeapon, addGearItem, addWeaponFromCatalog } from "../gearRepo";
+import { addCustomMagicItem } from "../magicItemRepo";
+import { addCustomResource, setResourceOverride } from "../resourceRepo";
 import { addSpellToCharacter, listSpellsForCharacter, setSpellSlot } from "../../spells/spellRepo";
 import {
   applyCharacterDocument,

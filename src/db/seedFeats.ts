@@ -9,7 +9,7 @@ const INSERT_SQL = `
 
 /**
  * One-time seed of the feats reference catalog (SRD 2024, Wizards of the
- * Coast -- see docs/DND_CONTENT_SOURCES.md) into the local
+ * Coast -- see docs/RULES_CONTENT_SOURCES.md) into the local
  * `feats` table. Runs synchronously on first launch only.
  *
  * Guards on `slug` (every catalog feat has one), not row count overall, same

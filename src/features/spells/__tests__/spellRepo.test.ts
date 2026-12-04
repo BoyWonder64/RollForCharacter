@@ -262,3 +262,38 @@ describe("spellRepo spell slots", () => {
     await expect(adjustSpellSlotUsage(999999, 1)).resolves.toBeUndefined();
   });
 });
+
+describe("custom spell icon and description", () => {
+  it("stores the description and icon on a new custom spell", async () => {
+    const character = await makeCharacter("Custom Icon Owner");
+    await addSpellToCharacter(character.id, "Glimmerbolt", 2, { description: "A homebrew zap.", icon: "gem" });
+    const [spell] = await listSpellsForCharacter(character.id);
+    expect(spell).toMatchObject({ name: "Glimmerbolt", level: 2, description: "A homebrew zap.", icon: "gem" });
+  });
+
+  it("never changes a catalog spell's text or icon when a player types its name", async () => {
+    const catalog = await makeCatalogSpell({ name: "Catalog Icon Spell", slug: "catalog-icon-spell", description: "Real text." });
+    const character = await makeCharacter("Catalog Name Typer");
+    await addSpellToCharacter(character.id, "Catalog Icon Spell", 1, { description: "Mine", icon: "potion" });
+    const [spell] = await listSpellsForCharacter(character.id);
+    expect(spell).toMatchObject({ id: catalog.id, description: "Real text.", icon: "" });
+  });
+
+  it("updates an earlier custom row's icon when the same custom spell is added again", async () => {
+    const a = await makeCharacter("Custom Reuse A");
+    const b = await makeCharacter("Custom Reuse B");
+    await addSpellToCharacter(a.id, "Moonshard", 1);
+    await addSpellToCharacter(b.id, "Moonshard", 1, { icon: "necklace" });
+    const [fromA] = await listSpellsForCharacter(a.id);
+    const [fromB] = await listSpellsForCharacter(b.id);
+    expect(fromA.id).toBe(fromB.id);
+    expect(fromB.icon).toBe("necklace");
+  });
+
+  it("saves and edits a homebrew library spell's icon", async () => {
+    const id = await createHomebrewSpell({ name: "Library Icon Spell", level: 1, icon: "scroll" });
+    expect((await listSpellCatalog({ search: "Library Icon Spell" }))[0].icon).toBe("scroll");
+    await updateHomebrewSpell(id, { name: "Library Icon Spell", level: 1, icon: "book" });
+    expect((await listSpellCatalog({ search: "Library Icon Spell" }))[0].icon).toBe("book");
+  });
+});

@@ -27,16 +27,28 @@ export function createDmStyles(theme: Theme) {
       letterSpacing: 0.6,
       marginTop: 12,
       marginBottom: 6,
+      fontFamily: theme.displayFontFamily,
     },
-    hint: { color: theme.colors.textMuted, fontSize: 13 },
+    hint: { color: theme.colors.textMuted, fontSize: 13, fontFamily: theme.displayFontFamily },
+    /** On-screen box. Pixel themes drop the border: put <PixelFrameOverlay /> inside instead. */
     card: {
       backgroundColor: withAlpha(theme.colors.surface, theme.boxAlpha),
-      borderWidth: 1,
+      borderWidth: theme.pixel ? 0 : 1,
       borderColor: theme.colors.border,
       borderRadius: theme.radius,
       padding: 12,
       marginBottom: 8,
     },
+    /** Boxed empty-state message, matching the character sheet's (add <PixelFrameOverlay />). */
+    emptyBox: {
+      backgroundColor: withAlpha(theme.colors.surface, theme.boxAlpha),
+      borderWidth: theme.pixel ? 0 : 1,
+      borderColor: theme.colors.border,
+      borderRadius: theme.radius,
+      padding: 12,
+      marginBottom: 8,
+    },
+    bodyText: { color: theme.colors.text, fontSize: 13, lineHeight: 19, marginTop: 8, fontFamily: theme.displayFontFamily },
     row: { flexDirection: "row", alignItems: "center", gap: 8 },
     wrapRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     primaryButton: {
@@ -77,7 +89,7 @@ export function createDmStyles(theme: Theme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    dangerButtonText: { color: "#fff", fontWeight: "700", fontSize: 13 },
+    dangerButtonText: { color: "#fff", fontWeight: "700", fontSize: 13, fontFamily: theme.displayFontFamily },
     disabled: { opacity: 0.45 },
     chip: {
       backgroundColor: withAlpha(theme.colors.surfaceAlt, theme.boxAlpha),
@@ -88,7 +100,7 @@ export function createDmStyles(theme: Theme) {
       paddingVertical: 6,
     },
     chipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
-    chipText: { color: theme.colors.text, fontSize: 12, fontWeight: "600" },
+    chipText: { color: theme.colors.text, fontSize: 12, fontWeight: "600", fontFamily: theme.displayFontFamily },
     chipTextActive: { color: theme.colors.primaryText },
     input: {
       backgroundColor: withAlpha(theme.colors.surfaceAlt, theme.boxAlpha),
@@ -110,6 +122,7 @@ export function createDmStyles(theme: Theme) {
       paddingHorizontal: 8,
       paddingVertical: 6,
       textAlign: "center",
+      fontFamily: theme.displayFontFamily,
     },
     squareButton: {
       width: 30,
@@ -121,7 +134,7 @@ export function createDmStyles(theme: Theme) {
       alignItems: "center",
       justifyContent: "center",
     },
-    squareButtonText: { color: theme.colors.text, fontWeight: "700", fontSize: 16 },
+    squareButtonText: { color: theme.colors.text, fontWeight: "700", fontSize: 16, fontFamily: theme.displayFontFamily },
     backdrop: {
       flex: 1,
       backgroundColor: "rgba(0,0,0,0.5)",
@@ -165,10 +178,10 @@ export function createDmStyles(theme: Theme) {
     },
     tabLabelActive: { color: theme.colors.text },
     tabContent: { flex: 1 },
-    resultLabel: { color: theme.colors.textMuted, fontSize: 12 },
-    resultTotal: { color: theme.colors.text, fontSize: 22, fontWeight: "800" },
-    resultBreakdown: { color: theme.colors.textMuted, fontSize: 12 },
-    good: { color: theme.colors.primary, fontWeight: "800" },
-    bad: { color: theme.colors.danger, fontWeight: "800" },
+    resultLabel: { color: theme.colors.textMuted, fontSize: 12, fontFamily: theme.displayFontFamily },
+    resultTotal: { color: theme.colors.text, fontSize: 22, fontWeight: "800", fontFamily: theme.displayFontFamily },
+    resultBreakdown: { color: theme.colors.textMuted, fontSize: 12, fontFamily: theme.displayFontFamily },
+    good: { color: theme.colors.primary, fontWeight: "800", fontFamily: theme.displayFontFamily },
+    bad: { color: theme.colors.danger, fontWeight: "800", fontFamily: theme.displayFontFamily },
   });
 }

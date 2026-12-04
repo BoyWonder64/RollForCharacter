@@ -3,13 +3,14 @@ import { ThemeBackdropArt } from "../../components/ThemeBackdropArt";
 import { CustomThemeEditor } from "../../components/CustomThemeEditor";
 import { PixelFrameOverlay, SectionHeading } from "../../components/PixelFrame";
 import {
+  DICE_OVERRIDE_AVAILABLE,
   DICE_OVERRIDE_MODES,
   getDiceOverrideMode,
   setDiceOverride,
   type DiceOverrideMode,
 } from "../../features/dice/diceEngine";
 import { Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
-import { Text, TextInput } from "../../components/AppText";
+import { DefaultFontFamilyProvider, Text, TextInput } from "../../components/AppText";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Button } from "../../components/Button";
@@ -25,18 +26,11 @@ import { FONT_CHOICE_ORDER, FONT_CHOICES } from "../../theme/fonts";
 import { useKeepAwakeSetting } from "../../features/settings/KeepAwakeContext";
 import { DM_EDITION_OPTIONS, useDmMode } from "../../features/settings/DmModeContext";
 import { useDeveloperMode } from "../../features/settings/DeveloperModeContext";
-import { usePartyMode } from "../../features/settings/PartyModeContext";
 import { useRollHistorySetting } from "../../features/settings/RollHistoryContext";
 import { useIconSettings } from "../../features/icons/IconSettingsContext";
-import {
-  AUTO_ICON_STYLE_OPTION,
-  ICON_STYLE_ORDER,
-  ICON_STYLES,
-  type IconStylePreference,
-} from "../../features/icons/iconStyles";
+import { SUPPORTER_TEST_SWITCH, useSupporter } from "../../features/supporter/SupporterContext";
+import { FREE_CAMPAIGN_LIMIT, FREE_CHARACTER_LIMIT, isThemeLocked } from "../../features/supporter/entitlements";
 import { DevToolsSection } from "../../features/dev/DevToolsSection";
-import { useAuth } from "../../features/auth/AuthContext";
-import { AccountSection } from "../../features/auth/AccountSection";
 import { DoneAccessory } from "../../components/DoneAccessory";
 import { withAlpha } from "../../theme/alpha";
 
@@ -72,17 +66,6 @@ const PIXEL_PACKS_IN_USE: { name: string; usedFor: string }[] = [
   { name: "Medieval Pixel font (Alkhemikal)", usedFor: "pixel font option" },
 ];
 
-/** Host only -- the full project URL isn't needed to debug and shouldn't ride along in shared reports. */
-function supabaseHost(): string {
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  if (!url) return "not configured";
-  try {
-    return new URL(url).host;
-  } catch {
-    return "invalid URL";
-  }
-}
-
 /** Text that would otherwise float directly on the themed backdrop: gets the same framed surface as the rows. */
 function Note({
   styles,
@@ -103,8 +86,7 @@ function Note({
   );
 }
 
-const FEEDBACK_EMAIL ="maitland.andrus@gmail.com";
-const DONATE_URL = "";
+const FEEDBACK_EMAIL = "8bitthiefstudios@gmail.com";
 
 export default function SettingsScreen() {
   const {
@@ -118,15 +100,16 @@ export default function SettingsScreen() {
     activeCharacterName,
     transparentBoxes,
     setTransparentBoxes,
+    backgroundImages,
+    setBackgroundImages,
   } = useThemeContext();
   const { fontScale, setFontScale } = useFontScale();
   const { keepScreenOn, setKeepScreenOn } = useKeepAwakeSetting();
   const { dmMode, setDmMode, dmEdition, setDmEdition } = useDmMode();
   const { developerMode, setDeveloperMode } = useDeveloperMode();
-  const { partyMode, setPartyMode } = usePartyMode();
   const { historyEnabled, setHistoryEnabled } = useRollHistorySetting();
-  const { iconsEnabled, setIconsEnabled, iconStylePreference, setIconStyle } = useIconSettings();
-  const { user } = useAuth();
+  const { iconsEnabled, setIconsEnabled } = useIconSettings();
+  const supporter = useSupporter();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [diceMode, setDiceMode] = useState<DiceOverrideMode>(getDiceOverrideMode());
@@ -145,9 +128,7 @@ export default function SettingsScreen() {
       `Execution environment: ${Constants.executionEnvironment ?? "unknown"}`,
       `Debug build: ${Constants.debugMode ?? __DEV__}`,
       `Device: ${Constants.deviceName ?? "unknown"}`,
-      `Supabase host: ${supabaseHost()}`,
-      `Signed in: ${user ? "yes" : "no"}`,
-      `DM mode: ${dmMode} · Party mode: ${partyMode} · Icons: ${iconsEnabled}`,
+      `DM mode: ${dmMode} · Icons: ${iconsEnabled}`,
     ].join("\n");
 
   const handleShareDiagnostics = async () => {
@@ -158,27 +139,12 @@ export default function SettingsScreen() {
     }
   };
 
-  const handlePartyModeChange = (value: boolean) => {
-    if (!value) {
-      setPartyMode(false);
-      return;
-    }
-    Alert.alert(
-      "Premium feature",
-      "Party mode connects your characters with other players over the cloud so your DM can review the party remotely. Purchasing isn't set up yet, so it's free to try during early access.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Turn on", onPress: () => setPartyMode(true) },
-      ],
-    );
-  };
-
   const handleSendFeedback = async () => {
     const body = developerMode
       ? `Bug report or feature suggestion:\n\n\n\n---\nDiagnostics\n${buildDiagnostics()}`
       : "Bug report or feature suggestion:\n\n";
     const url = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(
-      "RollForCharacter feedback",
+      "CharacterKeeper feedback",
     )}&body=${encodeURIComponent(body)}`;
     try {
       const supported = await Linking.canOpenURL(url);
@@ -191,19 +157,8 @@ export default function SettingsScreen() {
     }
   };
 
-  const handleDonate = async () => {
-    if (!DONATE_URL) {
-      Alert.alert("Coming soon", "Donation links aren't set up yet — check back later!");
-      return;
-    }
-    try {
-      await Linking.openURL(DONATE_URL);
-    } catch {
-      Alert.alert("Couldn't open link", DONATE_URL);
-    }
-  };
-
   return (
+    <DefaultFontFamilyProvider value={theme.displayFontFamily}>
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={{ flexGrow: 1 }}>
         <ThemeBackdropArt />
@@ -239,20 +194,42 @@ export default function SettingsScreen() {
           const definition = THEME_FAMILIES[familyId];
           const active = family === familyId;
           const swatchColors = theme.mode === "dark" ? definition.dark : definition.light;
+          const locked = isThemeLocked(familyId, supporter.unlocked);
           return (
             <Pressable
               key={familyId}
               style={[styles.familyRow, active && styles.familyRowActive]}
-              onPress={() => setFamily(familyId)}
+              onPress={() =>
+                locked
+                  ? supporter.promptUnlock(`The ${definition.label} theme is part of the one-time unlock.`)
+                  : setFamily(familyId)
+              }
+              accessibilityLabel={locked ? `${definition.label} (locked)` : definition.label}
             >
               <PixelFrameOverlay scale={0.75} />
-              <View style={[styles.swatch, { backgroundColor: swatchColors.primary }]} />
+              <View style={[styles.swatch, { backgroundColor: swatchColors.primary }, locked && styles.lockedSwatch]} />
               <Text style={[styles.familyLabel, active && styles.familyLabelActive]}>{definition.label}</Text>
+              {locked && <Text style={styles.lockedBadge}>Locked</Text>}
             </Pressable>
           );
         })}
 
         {family === "custom" && <CustomThemeEditor />}
+
+        <View style={[styles.toggleRow, styles.toggleRowSpaced]}>
+          <PixelFrameOverlay scale={0.75} />
+          <Text style={styles.toggleLabel}>Background images</Text>
+          <Switch
+            value={backgroundImages}
+            onValueChange={setBackgroundImages}
+            trackColor={{
+              false: theme.colors.surfaceAlt,
+              true: theme.colors.primary,
+            }}
+            thumbColor={theme.colors.primaryText}
+          />
+        </View>
+        <Note styles={styles} text="Shows each theme's background scenery and animations. Turn off for a plain background." spaced />
 
         <SectionHeading title="Font" textStyle={[styles.sectionTitle, styles.themeSectionTitle]} centered />
         {FONT_CHOICE_ORDER.map((fontId) => {
@@ -269,7 +246,9 @@ export default function SettingsScreen() {
                 style={[
                   styles.familyLabel,
                   active && styles.familyLabelActive,
-                  option.fontFamily ? { fontFamily: option.fontFamily } : null,
+                  // Preview each font in itself; "System Default" opts out of
+                  // the screen-wide default font.
+                  fontId === "auto" ? null : { fontFamily: option.fontFamily },
                 ]}
               >
                 {option.label}
@@ -333,29 +312,6 @@ export default function SettingsScreen() {
             thumbColor={theme.colors.primaryText}
           />
         </View>
-        {iconsEnabled && (
-          <View style={styles.iconStyleList}>
-            <Note styles={styles} label="Icon style" spaced />
-            {(["auto", ...ICON_STYLE_ORDER] as IconStylePreference[]).map((styleId) => {
-              const option = styleId === "auto" ? AUTO_ICON_STYLE_OPTION : ICON_STYLES[styleId];
-              const active = iconStylePreference === styleId;
-              return (
-                <Pressable
-                  key={styleId}
-                  style={[styles.familyRow, active && styles.familyRowActive]}
-                  onPress={() => setIconStyle(styleId)}
-                >
-                  <PixelFrameOverlay scale={0.75} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.familyLabel, active && styles.familyLabelActive]}>{option.label}</Text>
-                    <Text style={styles.iconStyleDescription}>{option.description}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-
         <SectionHeading title="Device" textStyle={[styles.sectionTitle, styles.themeSectionTitle]} centered />
         <View style={styles.toggleRow}>
           <PixelFrameOverlay scale={0.75} />
@@ -429,20 +385,6 @@ export default function SettingsScreen() {
           </View>
         )}
 
-        <View style={[styles.toggleRow, styles.toggleRowSpaced]}>
-          <PixelFrameOverlay scale={0.75} />
-          <Text style={styles.toggleLabel}>Party mode (Premium)</Text>
-          <Switch
-            value={partyMode}
-            onValueChange={handlePartyModeChange}
-            trackColor={{
-              false: theme.colors.surfaceAlt,
-              true: theme.colors.primary,
-            }}
-            thumbColor={theme.colors.primaryText}
-          />
-        </View>
-        <Note styles={styles} text="Adds a Party tab to share characters with your group online." spaced />
 
         <SectionHeading title="Help" textStyle={[styles.sectionTitle, styles.themeSectionTitle]} centered />
         <Button title="Glossary" fullWidth onPress={() => router.push("/glossary")} />
@@ -465,13 +407,35 @@ export default function SettingsScreen() {
           fullWidth
           onPress={handleSendFeedback}
         />
-        <Button
-          title="Donate"
-          textStyle={styles.feedbackButtonText}
-          fullWidth
-          style={styles.toggleRowSpaced}
-          onPress={handleDonate}
-        />
+        {supporter.isSupporter ? (
+          <Note styles={styles} spaced text="Everything is unlocked. Thank you for supporting CharacterKeeper!" />
+        ) : supporter.available ? (
+          <Note
+            styles={styles}
+            spaced
+            text={`The free version includes ${FREE_CHARACTER_LIMIT} characters, ${FREE_CAMPAIGN_LIMIT} DM campaign and 5 themes. A one-time purchase unlocks unlimited characters, unlimited campaigns and every theme, including Custom.`}
+          />
+        ) : null}
+        {!supporter.isSupporter && supporter.available ? (
+          <Button
+            title={`Unlock Everything (${supporter.price})`}
+            textStyle={styles.feedbackButtonText}
+            fullWidth
+            disabled={supporter.busy}
+            style={styles.toggleRowSpaced}
+            onPress={supporter.purchase}
+          />
+        ) : null}
+        {supporter.available ? (
+          <Button
+            title="Restore Purchase"
+            textStyle={styles.feedbackButtonText}
+            fullWidth
+            disabled={supporter.busy}
+            style={styles.toggleRowSpaced}
+            onPress={supporter.restore}
+          />
+        ) : null}
 
         <SectionHeading title="Advanced" textStyle={[styles.sectionTitle, styles.themeSectionTitle]} centered />
         <View style={styles.toggleRow}>
@@ -493,12 +457,6 @@ export default function SettingsScreen() {
         <Note styles={styles} text="Shows diagnostics and attaches them to bug reports." spaced />
 
         {developerMode && (
-          <>
-            <SectionHeading title="Account" textStyle={[styles.sectionTitle, styles.themeSectionTitle]} centered />
-            <AccountSection />
-          </>
-        )}
-        {developerMode && (
           <View style={[styles.creditRow, styles.toggleRowSpaced]}>
             <PixelFrameOverlay scale={0.75} />
             <Text style={styles.creditText}>{buildDiagnostics()}</Text>
@@ -515,7 +473,30 @@ export default function SettingsScreen() {
             ))}
           </View>
         )}
-        {developerMode && (
+        {/* TESTING ONLY -- remove before release (SUPPORTER_TEST_SWITCH). */}
+        {developerMode && SUPPORTER_TEST_SWITCH && (
+          <>
+            <View style={[styles.toggleRow, styles.toggleRowSpaced]}>
+              <PixelFrameOverlay scale={0.75} />
+              <Text style={styles.toggleLabel}>Supporter Edition (testing)</Text>
+              <Switch
+                value={supporter.testSupporter}
+                onValueChange={supporter.setTestSupporter}
+                trackColor={{
+                  false: theme.colors.surfaceAlt,
+                  true: theme.colors.primary,
+                }}
+                thumbColor={theme.colors.primaryText}
+              />
+            </View>
+            <Note
+              styles={styles}
+              text="On: everything unlocked. Off: free version limits. Ignores the store while Developer mode is on; turn Developer mode off to use the real purchase."
+              spaced
+            />
+          </>
+        )}
+        {developerMode && DICE_OVERRIDE_AVAILABLE && (
           <View style={[styles.creditRow, styles.toggleRowSpaced]}>
             <PixelFrameOverlay scale={0.75} />
             <Text style={styles.toggleLabel}>Dice override</Text>
@@ -571,6 +552,7 @@ export default function SettingsScreen() {
         )}
       </View>
     </ScrollView>
+    </DefaultFontFamilyProvider>
   );
 }
 
@@ -578,9 +560,7 @@ function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.screenBackground },
     content: { padding: 16, paddingBottom: 32, flexGrow: 1 },
-    // Settings intentionally never uses theme.displayFontFamily -- this
-    // screen stays legible in the system font no matter which font is
-    // currently selected elsewhere in the app.
+    // Text here picks up theme.displayFontFamily via DefaultFontFamilyProvider.
     sectionTitle: {
       color: theme.colors.text,
       fontSize: 16,
@@ -641,6 +621,8 @@ function createStyles(theme: Theme) {
     },
     familyLabel: { color: theme.colors.text, fontWeight: "600" },
     familyLabelActive: { color: theme.colors.accent },
+    lockedSwatch: { opacity: 0.4 },
+    lockedBadge: { marginLeft: "auto", color: theme.colors.textMuted, fontSize: 12 },
     toggleRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -668,12 +650,6 @@ function createStyles(theme: Theme) {
       fontSize: 12,
       marginTop: 6,
       marginBottom: 4,
-    },
-    iconStyleList: { marginTop: 8 },
-    iconStyleDescription: {
-      color: theme.colors.textMuted,
-      fontSize: 12,
-      marginTop: 2,
     },
     creditRow: {
       backgroundColor: withAlpha(theme.colors.surface, theme.boxAlpha),

@@ -7,7 +7,8 @@ Built and covered by Jest, but nobody has run these on a device or the web build
 - [ ] **Custom abilities and trackers**: the Class Resources card's "+ Create" modal (name, description, max uses by fixed / level / ability modifier, recharge, pips or counter, icon), "Use + Roll", and "Adjust" to change or hide a built-in ability. Logic: `resourceRepo.test.ts`, `rollFormula.ts`.
 - [ ] **Starting equipment screen**: 2024 kit packages (A / B / C / gold), swapping weapons and armor by proficiency, Gear & Supplies, auto-equip and the Armor Class preview; also the newer "your choice" item picker (musical instrument/artisan's tools), 2014's "take gold instead" roll, the 3.5e weapon/armor catalog and swap picker, and 2024 weapon Mastery showing on the Equipment tab. Logic: `startingEquipment.test.ts`, `gearRepo.test.ts`, `weaponMastery.test.ts`.
 - [ ] **Armor Class now recomputes live** from equipped armor/shields, feat bonuses, and Dex ASIs (previously fixed at creation) -- check equipping/unequipping armor and a shield updates the sheet immediately without leaving the Equipment tab, and that a Dex ASI at level-up updates it too. Logic: `armorClass.test.ts`, `gearRepo.test.ts`.
-- [ ] **DM Encounter tab**: party roller, bestiary browser (filters, quantity, roll HP, custom creatures), creature stat-block rolls, initiative tracker and saved encounters. Logic: `monsterRolls.test.ts`, `dmCreatureRepo.test.ts`. The roll buttons come from parsing stat-block text, so look at a few odd monsters as well as common ones.
+- [ ] **DM Encounter tab**: party roller, bestiary browser (filters, quantity, roll HP, custom creatures), creature stat-block rolls, initiative tracker and saved encounters. Logic: `monsterRolls.test.ts`, `dmCreatureRepo.test.ts`, `monsterProficiencies.test.ts`. The roll buttons come from parsing stat-block text, so look at a few odd monsters as well as common ones. New 2026-11-13: proficient Save buttons and Skills row (try Aboleth, Adult Red Dragon), spellcasting block with slots and per-day chips (Archmage 2014 and 2024, Lich, Couatl), "Reset daily uses", and round/turn surviving an app restart.
+- [ ] **2014 rule fixes** (2026-11-13): Divine Intervention success prompt and 7-long-rest lockout (level 10 Cleric), Sorcerous Restoration on short rest (level 20 Sorcerer), Elf/Half-Orc skill auto-marked and Half-Elf getting 4 picks in the wizard skill step, Dwarf Wizard proficient with a battleaxe on the Equipment tab. Also: Fiendish Resilience damage-type chips on a level 10 Fiend Warlock's Class Resources card (pick should survive rests); the wizard's race panel lineage picker (2024 Elf/Gnome/Tiefling) adding its spells, plus level 3/5 lineage spells appearing after Level Up (listed in the level-up alert); Dwarf tool pick landing in Other Proficiencies; 2014 Tiefling getting Thaumaturgy. Custom spells (2026-11-13): Spells tab → Manage → "Add a custom spell" now takes an optional description and icon; the icon replaces the school icon in the spell list. Homebrew Library spells have the same icon picker.
 - [ ] **Per-character homebrew rules** (Edit → Homebrew, uncommitted work in progress): death-save counts, crit range, attunement limit, ability score cap, inspiration points. Logic: `homebrewRules.ts`, `homebrewRules.test.ts`. Check each override applies only while the toggle is on, and that the sheet (Stats tab inspiration, Equipment attunement, dice roller crit flag, Level Up cap) reflects it.
 - [ ] **Homebrew Library screen** (Settings → Homebrew Library, [homebrew.tsx](src/app/homebrew.tsx)): browse, create, edit and delete library races, classes, subclasses, weapons, armor, magic items, feats, monsters, abilities and spells, plus "Add to Character" to clone a library entry onto a chosen character. Logic: `homebrewRepo.ts`, `gearRepo.ts`, `magicItemRepo.ts`, `featRepo.ts`, `dmCreatureRepo.ts`, `resourceRepo.ts`, `spellRepo.ts`.
 
@@ -29,7 +30,7 @@ Goal: anything the app ships as a catalog entry, a player can also create, edit 
 - [ ] Custom race size picker ([new.tsx](src/app/(tabs)/characters/new.tsx), also `HomebrewRaceModal.tsx`) only offers Small/Medium. Add Large, and widen the `"Small" | "Medium"` union in [types.ts](src/data/rulesets/types.ts) (`size`, `sizeOptions`), `characterRepo.ts`, `homebrewRepo.ts`, plus the `customRaceSize` column type.
 
 ### Content and legal wording
-- [x] The `feats` table comment in [schema.ts](src/db/schema.ts) said the app "only ships official D&D content" -- reworded to note homebrew feats share the same table (`sourceKey: "homebrew"`) and aren't SRD/CC-BY/OGL content.
+- [x] The `feats` table comment in [schema.ts](src/db/schema.ts) said the app "only ships official content" -- reworded to note homebrew feats share the same table (`sourceKey: "homebrew"`) and aren't SRD/CC-BY/OGL content.
 - [x] Credits/content-sources moved off the main Settings screen into their own [legal.tsx](src/app/legal.tsx) screen (Settings → Legal & Licenses), which now also states that Homebrew Library content isn't covered by the SRD/CC-BY/OGL licenses listed there.
 - [x] Icon packs: Shikashi (v2) added as selectable icon styles with credit to Matt Firth (shikashipx) and game-icons.net; 32rogues credit present; license terms reviewed and accepted by user 2026-11-05 (see [docs/ICON_PACKS.md](docs/ICON_PACKS.md)).
 
@@ -44,19 +45,16 @@ All seven items below are implemented and covered by Jest (`startingEquipment.te
 - [x] **"Your choice" kit items**: new `itemChoice` equipment grant (types.ts) resolves to a real named pick from `toolsAndInstruments.ts` (artisan's tools, musical instruments, gaming sets) or a typed custom name, same pattern as the existing weapon swap picker.
 
 ## DM mode: follow-ups
-- [ ] The SRD data we ship has no monster saving-throw or skill proficiencies, so creature saves and checks use the raw ability modifier (the Bonus box covers proficiency).
-- [ ] Conditions on creatures don't change their rolls automatically.
-- [ ] The round counter and current-turn marker reset when the app restarts (initiative values persist).
-- [ ] Spellcasting entries are shown as text only.
+Polished 2026-11-13 for release; all of it needs a device check (see top).
+- [x] Monster saves and skills: proficient saves and listed skills now come from open5e's SRD data (`src/data/monsterProficiencies.ts`, regenerate with `scripts/build_monster_proficiencies.py`). The creature card shows each Check/Save bonus, highlights proficient saves, and has a Skills row. Homebrew/ad-hoc creatures still use the raw modifier plus the Bonus box.
+- [x] Conditions on creatures change their rolls (`conditionEffects.ts`, already wired into the creature card; this line was stale).
+- [x] Round counter and current-turn marker survive an app restart (`initiativeState.ts`, AsyncStorage). Reset, Clear encounter and loading a saved encounter start back at round 1.
+- [x] Spellcasting: Spellcasting / Innate Spellcasting entries show ability, save DC, a Spell attack button (2014 stat blocks; 2024 ones give spell attacks their own actions), per-level slot counters and per-spell "N/day each" chips (tap to cast, long-press to restore). New "Reset daily uses" button on the card clears slots, per-day and recharge uses. Mephits' single prose spell and the 2024 Pit Fiend (truncated in open5e's data) stay text-only.
 - [x] The Encounter tab now has its own icon (Raven and Shikashi packs).
+- [ ] Spell names aren't linked to the spell catalog yet (tap a spell to read it).
 
-## Party mode: WiFi/LAN option (pinned, not started)
-Idea: let a DM and players join a party over the same WiFi network instead of through Supabase, so a table with no internet access can still use party sync. Current `partyRepo.ts` is tightly coupled to Supabase (RPCs, `auth.getUser()`, Postgres tables, realtime channels), so this would need a backend-agnostic layer underneath [party.tsx](src/app/(tabs)/party.tsx), [CreatePartyModal.tsx](src/components/CreatePartyModal.tsx) and [JoinPartyModal.tsx](src/components/JoinPartyModal.tsx).
-
-Design decisions made (2026-11-03), not yet built:
-- [ ] LAN mode works fully offline, no Supabase account/sign-in required -- separate from cloud party mode, not a transport swap underneath the same accounts.
-- [ ] Player discovery is automatic via Bonjour/mDNS (DM's party appears in a list, no manual IP entry) rather than manual IP or QR code.
-- [ ] Blocked on: this requires a native TCP/socket module (e.g. `react-native-tcp-socket`) plus an mDNS module (e.g. `react-native-zeroconf`), which means the app can no longer run in Expo Go for this feature and needs a dev-client rebuild (`npx expo run:ios|android` or an EAS dev build). User put a pin in accepting that tradeoff on 2026-11-03 -- revisit before implementing.
+## Cloud features: dropped (2026-11-13)
+Accounts, cloud sync, cloud Party mode and the planned WiFi/LAN party mode were all removed or cancelled. The app is local-only: every character lives in the device's SQLite database. The last version with the cloud code is in git history before this date.
 
 ## Mini campaigns (not started)
 - [ ] Mini campaigns: short, self-contained adventures a DM can run from the app.
@@ -73,13 +71,17 @@ Design decisions made (2026-11-03), not yet built:
 Found in the 2026-11-02 class and race review against open5e v2 (srd-2014) and d20srd.org. The full 3.5e audit is in [docs/EDITION_3_5E_GAPS.md](docs/EDITION_3_5E_GAPS.md).
 
 ### 2014 5e
-- [ ] Cleric Divine Intervention: the 7-day cooldown after a success is not tracked (a long rest refills the single use).
-- [ ] Sorcerer Sorcerous Restoration (regain 4 Sorcery Points on a short rest) and Fiend Fiendish Resilience (pick a damage type per rest) have no tracker; they are not use counters.
-- [ ] Race traits that grant proficiencies or choices (Elf Weapon Training, Keen Senses, Skill Versatility, High Elf cantrip, Dwarven Combat Training, tool picks) are text only and aren't applied. The same goes for 2024 Keen Senses, Skillful and lineage cantrips.
-- [x] Races were split into SRD subraces (Hill Dwarf, High Elf, Lightfoot Halfling, Rock Gnome). Old saves named "Dwarf" etc. resolve through `aliases`. Audited: every race lookup goes through `getRaceDefinition` (name, id, then alias), so nothing keys on the old ids.
+- [x] Cleric Divine Intervention: tapping Use asks whether it succeeded; a success keeps it spent for 7 long rests (`successLockoutLongRests`, `locked_long_rests` column), with a Clear link on the tracker. A failure recharges on the next long rest as before.
+- [x] Sorcerer Sorcerous Restoration: Sorcery Points regain 4 on a short rest from sorcerer level 20 (`shortRestRegainFromLevel`).
+- [x] Fiend Fiendish Resilience: a damage-type picker on the Class Resources card from warlock level 10 (`restChoice`, stored in `character_resource_uses.choice`; rests never clear it).
+- [x] Race grants applied (`rules2014Gaps.test.ts`): Dwarven Combat Training adds its four weapons to weapon proficiency; Keen Senses (Perception) and Menacing (Intimidation) count on the sheet even for existing characters; Half-Elf Skill Versatility (+2), 2024 Keen Senses (+1 of Insight/Perception/Survival) and 2024 Skillful (+1) add picks in the wizard's skill step. The 2024 Keen Senses option limit is shown as a hint, not enforced, matching the wizard's "pick any skill" rule.
+- [x] Dwarf Tool Proficiency: picked on the wizard's race panel (smith's tools, brewer's supplies or mason's tools) and saved into Other Proficiencies.
+- [x] Race spells (`raceSpells.ts`): 2024 Elven Lineage, Gnomish Lineage and Fiendish Legacy are picked on the wizard's race panel (stored as `characters.race_lineage`) and their spells added as always-prepared at creation; level 3/5 spells are added on Level Up. Fixed race spells too: Tiefling Thaumaturgy (both editions), plus 2014 Infernal Legacy's Hellish Rebuke (3) and Darkness (5). Abyssal's level 3 Ray of Sickness is deliberately left out (not in the app's spell catalog); players can add it as a custom spell.
+- [ ] Lineage follow-ups: no way to pick or change a lineage after creation (Edit screen), the lineage spellcasting ability choice isn't stored, and the once-per-long-rest free casting of lineage spells isn't tracked. Lineage side effects (Drow 120 ft darkvision, Wood Elf 35 ft speed, Tiefling legacy resistance) are still text only.
+- [x] Subraces: 2014 races are deliberately **base races only** (Dwarf, Elf, Gnome, Halfling; commit 57c96e8). Old saves named "Hill Dwarf" etc. resolve through `aliases`. Subrace-only traits (Elf Weapon Training, High Elf cantrip, Dwarven Toughness) are therefore not in the app. (The earlier "split into subraces" note here was stale.)
 
 ### 3.5e
-- [ ] 3.5e has no language, weapon or armor catalog, and class progressions are partial.
+- [ ] 3.5e has no language catalog (weapon/armor catalogs were added 2026-11-04, see Starting equipment), and class progressions are partial.
 - [ ] Sorcerer and Wizard progressions were not diffed against d20srd (only the shared sorcererWizard.htm page exists). Feature text for all 3.5e classes was not diffed either.
 - [ ] Paladin Remove Disease is per week; the tracker has no weekly reset, so reset it by hand.
 - [ ] Race rules aren't enforced: Half-Orc minimum Intelligence of 3, racial skill, save and attack bonuses, and favored class are all trait text only. With no language catalog, race languages aren't granted.
@@ -87,7 +89,7 @@ Found in the 2026-11-02 class and race review against open5e v2 (srd-2014) and d
 - [ ] Rogue special abilities (13/16/19) and Monk/Fighter bonus feats are listed, but the picks aren't tracked.
 
 ## Docs
-- [x] `LEGAL.md` (3.5e OGL notes, at `src/data/rulesets/3.5e/LEGAL.md`), `docs/DND_CONTENT_SOURCES.md`, `FEATURES.md`, `ART_ONBOARDING.md` and `EQUIPMENT_ICON_CATALOG.md` all exist now -- the old "points to files that don't exist" note was stale.
+- [x] `LEGAL.md` (3.5e OGL notes, at `src/data/rulesets/3.5e/LEGAL.md`), `docs/RULES_CONTENT_SOURCES.md`, `FEATURES.md`, `ART_ONBOARDING.md` and `EQUIPMENT_ICON_CATALOG.md` all exist now -- the old "points to files that don't exist" note was stale.
 - [ ] Keep README.md and [docs/DATA_LAYER.md](docs/DATA_LAYER.md) in step with any schema change (see Checks in README).
 
 ## Programmer additions

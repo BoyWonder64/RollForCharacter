@@ -12,6 +12,8 @@ export const characters = sqliteTable("characters", {
   name: text("name").notNull(),
   ruleset: text("ruleset").notNull().default("5e"),
   race: text("race").notNull().default(""),
+  // Chosen race lineage/legacy id (2024 Elven Lineage, Fiendish Legacy, ...). "" = none.
+  raceLineage: text("race_lineage").notNull().default(""),
   className: text("class_name").notNull().default(""),
   background: text("background").notNull().default(""),
   level: integer("level").notNull().default(1),
@@ -149,11 +151,9 @@ export const characters = sqliteTable("characters", {
   charisma: integer("charisma").notNull().default(10),
   notes: text("notes").notNull().default(""),
   portraitUri: text("portrait_uri"),
-  // Stable cross-device identity for cloud sync (Supabase `characters.client_sync_id`)
-  // and for Party mode's `character_client_sync_id` -- this local autoincrement
-  // `id` isn't globally unique, so it can't serve either purpose. Generated via
-  // expo-crypto's randomUUID() at creation time; backfilled for older rows by
-  // migrateColumns.ts.
+  // A random UUID per character. It was the cross-device identity for the
+  // cloud sync that was removed on 2026-11-13; the column stays so existing
+  // databases keep working and Duplicate can still give each copy its own id.
   syncId: text("sync_id"),
   // Standard 5e denominations.
   copperPieces: integer("copper_pieces").notNull().default(0),
@@ -244,6 +244,8 @@ export const spells = sqliteTable("spells", {
   // "homebrew" for a library spell created via createHomebrewSpell.
   sourceKey: text("source_key").notNull().default(""),
   sourceName: text("source_name").notNull().default(""),
+  // CampaignItemIconId chosen for a custom/homebrew spell, or "" to show the school icon.
+  icon: text("icon").notNull().default(""),
 });
 
 export const characterSpells = sqliteTable("character_spells", {
@@ -384,7 +386,7 @@ export const campaignItems = sqliteTable("campaign_items", {
 });
 
 // Reference catalog of feats (5e SRD 5.2, CC BY 4.0 -- see
-// docs/DND_CONTENT_SOURCES.md). Browsable only;
+// docs/RULES_CONTENT_SOURCES.md). Browsable only;
 // picking one still writes into `characters.feats` free text, same as a
 // hand-typed feat, so nothing about the existing ASI/feat-choice flow had to
 // change.
@@ -397,7 +399,7 @@ export const feats = sqliteTable("feats", {
   description: text("description").notNull().default(""),
   // Which official WotC SRD document this came from (e.g. "srd-2024") and
   // its display name, for the Settings → Legal & Licenses attribution
-  // screen -- see docs/DND_CONTENT_SOURCES.md's "Scope" note. This table
+  // screen -- see docs/RULES_CONTENT_SOURCES.md's "Scope" note. This table
   // also holds player-created homebrew feats (see `createHomebrewFeat` in
   // featRepo.ts), tagged `sourceKey: "homebrew"` / `sourceName: "Homebrew"`
   // instead of a real SRD key. Homebrew rows are the player's own content,
@@ -600,6 +602,11 @@ export const characterResourceUses = sqliteTable("character_resource_uses", {
     .references(() => characters.id, { onDelete: "cascade" }),
   resourceId: text("resource_id").notNull(),
   usesRemaining: integer("uses_remaining").notNull().default(0),
+  // Long rests left before the resource recharges again (Divine
+  // Intervention's 7-day lockout after a success). 0 = recharges normally.
+  lockedLongRests: integer("locked_long_rests").notNull().default(0),
+  // A `restChoice` resource's current pick (Fiendish Resilience's damage type). "" = none.
+  choice: text("choice").notNull().default(""),
 });
 
 // A limited-use ability or tracker the player created themselves (their own

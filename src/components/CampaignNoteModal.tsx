@@ -40,13 +40,13 @@ function CampaignNoteModalForm({
 }: Omit<CampaignNoteModalProps, "visible">) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   // The parent only mounts this form while the modal is visible (see
   // CampaignNoteModal above), so a fresh `initial` always means a fresh
   // mount -- no effect needed to re-seed these on change.
   const [subject, setSubject] = useState(initial?.subject ?? "");
   const [body, setBody] = useState(initial?.body ?? "");
-  const scrollIcon = iconsEnabled ? getCampaignItemIcon(iconStyle, "scroll") : undefined;
+  const scrollIcon = iconsEnabled ? getCampaignItemIcon("scroll") : undefined;
 
   function handleConfirm() {
     const trimmedSubject = subject.trim();

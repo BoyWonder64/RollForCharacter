@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Text, TextInput } from "./AppText";
+import { PixelFrameOverlay } from "./PixelFrame";
 import { CONDITIONS } from "../data/conditions";
 import { abilityModifier, ABILITY_LABELS } from "../features/characters/characterCalculations";
 import { InvalidDiceExpressionError, rollExpression } from "../features/dice/diceEngine";
 import type { AdvantageMode } from "../features/dice/structuredRolls";
 import {
   removeDmCreature,
+  resetDmCreatureAbilityUses,
   setDmCreatureAbilityUses,
   setDmCreatureInitiative,
   toggleDmCreatureCondition,
@@ -21,10 +23,16 @@ import {
   parseUsedAbilities,
   rangeLabel,
   rollDamageParts,
+  monsterSaveBonus,
+  monsterSkills,
   rollMonsterCheck,
   rollMonsterD20,
   rollMonsterInitiative,
+  rollMonsterSkill,
   rollRecharge,
+  spellUseKey,
+  type MonsterSkill,
+  type SpellGroup,
   type MonsterRollOutcome,
   type MonsterScores,
   type ParsedEntry,
@@ -40,7 +48,8 @@ import type { RollSink } from "../features/dm/rollLog";
 import type { AbilityScoreKey } from "../types/models";
 import { useTheme } from "../theme/ThemeContext";
 import { createDmStyles } from "./dmStyles";
-import { DoneAccessory } from "./DoneAccessory";
+import { DoneAccessory } from "./DoneAccessory";
+
 import { formatRulesText } from "../features/catalog/formatRulesText";
 
 const ADVANTAGE_OPTIONS: { key: AdvantageMode; label: string }[] = [
@@ -102,6 +111,9 @@ export function DmCreatureCard({
       }
     : null;
 
+  const slug = monster?.slug ?? null;
+  const skills = useMemo(() => monsterSkills(slug), [slug]);
+
   const used = parseUsedAbilities(creature.usedAbilities);
   const activeConditions = creature.conditions ? creature.conditions.split(",").filter(Boolean) : [];
   const down = creature.currentHp <= 0;
@@ -157,8 +169,12 @@ export function DmCreatureCard({
   function rollAbility(ability: AbilityScoreKey, kind: "check" | "save") {
     if (!scores) return;
     rollWithConditions(kind, ability, (mode) =>
-      rollMonsterCheck(creature.name, scores, ability, kind, bonus, mode)
+      rollMonsterCheck(creature.name, scores, ability, kind, bonus, mode, slug)
     );
+  }
+
+  function rollSkill(skill: MonsterSkill) {
+    rollWithConditions("check", skill.ability, (mode) => rollMonsterSkill(creature.name, skill, bonus, mode));
   }
 
   function rollAttack(entry: ParsedEntry): number | null {
@@ -276,6 +292,82 @@ export function DmCreatureCard({
     );
   }
 
+  function rollSpellAttack(entry: ParsedEntry) {
+    const attackBonus = (entry.spellcasting?.attackBonus ?? 0) + bonus;
+    rollWithConditions("attack", undefined, (mode) =>
+      rollMonsterD20(`${creature.name}: spell attack`, attackBonus, "spell attack", mode)
+    );
+  }
+
+  function setSpellUses(key: string, value: number, cap: number) {
+    return change(() => setDmCreatureAbilityUses(creature.id, key, Math.max(0, Math.min(cap, value))));
+  }
+
+  function renderSpellGroup(entry: ParsedEntry, group: SpellGroup) {
+    if (group.kind === "each") {
+      return (
+        <View key={group.key} style={{ gap: 4 }}>
+          <Text style={styles.hint}>{group.label}</Text>
+          <View style={styles.wrapRow}>
+            {group.spells.map((spell) => {
+              const key = spellUseKey(entry.name, group, spell);
+              const left = Math.max(0, group.uses - (used[key] ?? 0));
+              return (
+                <Pressable
+                  key={spell}
+                  style={[styles.chip, left === 0 && { opacity: 0.5 }]}
+                  onPress={() => setSpellUses(key, (used[key] ?? 0) + 1, group.uses)}
+                  onLongPress={() => setSpellUses(key, (used[key] ?? 0) - 1, group.uses)}
+                  accessibilityHint="Tap to cast, long-press to restore a use"
+                >
+                  <Text style={styles.chipText}>{`${spell} ${left}/${group.uses}`}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      );
+    }
+    const key = spellUseKey(entry.name, group);
+    const count = used[key] ?? 0;
+    return (
+      <View key={group.key} style={{ gap: 4 }}>
+        <View style={[styles.row, { justifyContent: "space-between" }]}>
+          <Text style={styles.hint}>{group.label}</Text>
+          {group.kind === "slots" && (
+            <View style={styles.row}>
+              <Pressable style={styles.squareButton} onPress={() => setSpellUses(key, count - 1, group.uses)}>
+                <Text style={styles.squareButtonText}>+</Text>
+              </Pressable>
+              <Text style={styles.hint}>{`${Math.max(0, group.uses - count)}/${group.uses} slots`}</Text>
+              <Pressable style={styles.squareButton} onPress={() => setSpellUses(key, count + 1, group.uses)}>
+                <Text style={styles.squareButtonText}>−</Text>
+              </Pressable>
+            </View>
+          )}
+        </View>
+        <Text style={styles.sectionTitle}>{group.spells.join(", ")}</Text>
+      </View>
+    );
+  }
+
+  function renderSpellcasting(entry: ParsedEntry) {
+    const spellcasting = entry.spellcasting;
+    if (!spellcasting) return null;
+    return (
+      <View style={{ gap: 8 }}>
+        {spellcasting.attackBonus !== null && (
+          <View style={styles.wrapRow}>
+            <Pressable style={styles.primaryButton} onPress={() => rollSpellAttack(entry)}>
+              <Text style={styles.primaryButtonText}>Spell attack {signed(spellcasting.attackBonus + bonus)}</Text>
+            </Pressable>
+          </View>
+        )}
+        {spellcasting.groups.map((group) => renderSpellGroup(entry, group))}
+      </View>
+    );
+  }
+
   function renderEntry(entry: ParsedEntry) {
     const natural = lastNatural[entry.name];
     const critHint = natural === 20 ? "Critical hit!" : natural === 1 ? "Natural 1 — miss" : null;
@@ -311,6 +403,16 @@ export function DmCreatureCard({
               {damageSummary ? ` · ${damageSummary}` : ""}
               {entry.halfOnSave ? " · half on success" : ""}
             </Text>
+          ) : entry.spellcasting ? (
+            <Text style={styles.hint}>
+              {[
+                entry.spellcasting.ability ? ABILITY_LABELS[entry.spellcasting.ability] : null,
+                entry.spellcasting.saveDc !== null ? `spell save DC ${entry.spellcasting.saveDc}` : null,
+                entry.spellcasting.attackBonus !== null ? `${signed(entry.spellcasting.attackBonus)} to hit` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "Tap to read"}
+            </Text>
           ) : entry.components.length > 0 ? (
             <Text style={styles.hint}>
               {entry.components.map((c) => `${c.count}× ${c.name}`).join(", ")}
@@ -321,6 +423,7 @@ export function DmCreatureCard({
         </Pressable>
 
         {renderLimit(entry)}
+        {renderSpellcasting(entry)}
 
         <View style={styles.wrapRow}>
           {entry.attack ? (
@@ -377,6 +480,7 @@ export function DmCreatureCard({
 
   return (
     <View style={styles.card}>
+      <PixelFrameOverlay />
       <Pressable onPress={() => setExpanded((v) => !v)}>
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
@@ -544,6 +648,14 @@ export function DmCreatureCard({
                 Initiative {signed(abilityModifier(scores?.dexterity ?? creature.dexterity) + bonus)}
               </Text>
             </Pressable>
+            {Object.keys(used).length > 0 && (
+              <Pressable
+                style={styles.secondaryButton}
+                onPress={() => change(() => resetDmCreatureAbilityUses(creature.id))}
+              >
+                <Text style={styles.secondaryButtonText}>Reset daily uses</Text>
+              </Pressable>
+            )}
           </View>
 
           {scores && (
@@ -551,6 +663,7 @@ export function DmCreatureCard({
               <Text style={styles.subTitle}>Ability checks &amp; saves</Text>
               {ABILITY_KEYS.map((ability) => {
                 const mod = abilityModifier(scores[ability]);
+                const save = monsterSaveBonus(slug, scores, ability);
                 return (
                   <View
                     key={ability}
@@ -562,17 +675,36 @@ export function DmCreatureCard({
                     </Text>
                     <View style={styles.row}>
                       <Pressable style={styles.secondaryButton} onPress={() => rollAbility(ability, "check")}>
-                        <Text style={styles.secondaryButtonText}>Check</Text>
+                        <Text style={styles.secondaryButtonText}>{`Check ${signed(mod + bonus)}`}</Text>
                       </Pressable>
-                      <Pressable style={styles.secondaryButton} onPress={() => rollAbility(ability, "save")}>
-                        <Text style={styles.secondaryButtonText}>Save</Text>
+                      <Pressable
+                        style={[styles.secondaryButton, save.proficient && styles.chipActive]}
+                        onPress={() => rollAbility(ability, "save")}
+                      >
+                        <Text style={[styles.secondaryButtonText, save.proficient && styles.chipTextActive]}>
+                          {`Save ${signed(save.bonus + bonus)}`}
+                        </Text>
                       </Pressable>
                     </View>
                   </View>
                 );
               })}
+              {skills.length > 0 && (
+                <>
+                  <Text style={styles.subTitle}>Skills</Text>
+                  <View style={styles.wrapRow}>
+                    {skills.map((skill) => (
+                      <Pressable key={skill.id} style={styles.secondaryButton} onPress={() => rollSkill(skill)}>
+                        <Text style={styles.secondaryButtonText}>{`${skill.name} ${signed(skill.bonus + bonus)}`}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              )}
               <Text style={styles.hint}>
-                Saves and checks use the raw ability modifier; use Bonus for proficiency.
+                {monster?.slug
+                  ? "Highlighted saves are proficient per the stat block. Other checks use the ability modifier."
+                  : "Homebrew creature: saves and checks use the ability modifier; use Bonus for proficiency."}
               </Text>
             </>
           )}

@@ -35,7 +35,6 @@ import { resetSpellSlotUsage, setSpellSlot } from "../spells/spellRepo";
 import { applyShortRestRecharge, restoreAllResources } from "./resourceRepo";
 import { addResolvedFeat } from "./featRepo";
 import { recomputeArmorClass } from "./armorClassRepo";
-import { recordPendingDelete } from "../sync/pendingDeletes";
 
 export { ABILITY_LABELS, abilityModifier };
 
@@ -90,6 +89,8 @@ export type OnboardingCharacterInput = {
   /** Only meaningful when `race`/`className` is the typed-in "Custom…" option -- see `getRaceDefinitionForCharacter`/`getClassDefinitionForCharacter`. */
   customRaceAbilityBonuses?: Partial<Record<AbilityScoreKey, number>>;
   customRaceSize?: "Small" | "Medium";
+  /** `RaceLineageOption.id` for races with a `lineageChoice`. */
+  raceLineage?: string;
   customRaceSpeed?: number;
   customRaceTraits?: { name: string; description: string }[];
   customClassHitDie?: 6 | 8 | 10 | 12;
@@ -97,6 +98,23 @@ export type OnboardingCharacterInput = {
   customClassArmorProficiencies?: string[];
   customClassWeaponProficiencies?: string[];
   customClassTraits?: { name: string; description: string }[];
+  /** Provenance backpointers when the custom race/class/subclass was picked from the homebrew library (see homebrewRepo.ts). */
+  homebrewRaceId?: number | null;
+  homebrewClassId?: number | null;
+  homebrewSubclassId?: number | null;
+  /** House rules chosen during onboarding (the Homebrew ruleset turns these on up front). Omitted = stock rules. */
+  houseRules?: OnboardingHouseRules;
+};
+
+export type OnboardingHouseRules = {
+  homebrewEnabled: boolean;
+  extraConcentrationSlots: number;
+  deathSaveSuccessesNeeded: number;
+  deathSaveFailuresNeeded: number;
+  critRangeMin: number;
+  attunementLimit: number;
+  abilityScoreMax: number;
+  inspirationMax: number;
 };
 
 export async function createCharacterFromOnboarding(
@@ -138,6 +156,7 @@ export async function createCharacterFromOnboarding(
       hitDiceRemaining: input.level,
       customRaceAbilityBonuses: serializeCustomRaceAbilityBonuses(input.customRaceAbilityBonuses ?? {}),
       customRaceSize: input.customRaceSize ?? "Medium",
+      raceLineage: input.raceLineage ?? "",
       customRaceSpeed: input.customRaceSpeed ?? 30,
       customRaceTraits: serializeCustomRaceTraits(input.customRaceTraits ?? []),
       customClassHitDie: input.customClassHitDie ?? 8,
@@ -149,6 +168,10 @@ export async function createCharacterFromOnboarding(
         input.customClassWeaponProficiencies ?? []
       ),
       customClassTraits: serializeCustomClassTraits(input.customClassTraits ?? []),
+      homebrewRaceId: input.homebrewRaceId ?? null,
+      homebrewClassId: input.homebrewClassId ?? null,
+      homebrewSubclassId: input.homebrewSubclassId ?? null,
+      ...(input.houseRules ?? {}),
       syncId: Crypto.randomUUID(),
     })
     .returning();
@@ -156,10 +179,7 @@ export async function createCharacterFromOnboarding(
 }
 
 export async function deleteCharacter(id: number): Promise<void> {
-  const [row] = await db.select({ syncId: characters.syncId }).from(characters).where(eq(characters.id, id));
   await db.delete(characters).where(eq(characters.id, id));
-  // Tell cloud sync about the deletion, or the next pull would bring the character back.
-  if (row?.syncId) await recordPendingDelete(row.syncId);
 }
 
 export async function updateCharacter(

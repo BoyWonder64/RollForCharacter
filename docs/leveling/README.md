@@ -2,9 +2,9 @@
 
 Per-class, per-level leveling documentation, one folder per ruleset:
 
-- `5e-2014/` — D&D 5th Edition (2014 SRD 5.1, OGL 1.0a). Done.
-- `5e-2024/` — D&D 5th Edition (2024 SRD 5.2, CC BY 4.0). In progress.
-- `3.5e/` — D&D 3.5 Edition (d20 SRD, OGL 1.0a). In progress.
+- `5e-2014/` — 5th Edition (2014 SRD 5.1, CC BY 4.0). Done.
+- `5e-2024/` — 5th Edition (2024 SRD 5.2, CC BY 4.0). In progress.
+- `3.5e/` — 3.5 Edition (d20 SRD, OGL 1.0a). In progress.
 
 Each class file documents the base-class features by level, the one subclass
 the free SRD publishes in full for that class (every other published
@@ -20,8 +20,8 @@ together, not independently.
 
 ## Future setting/splatbook content (flagged, not built)
 
-Spelljammer (and other D&D settings/splatbooks beyond the core SRD, e.g.
-Eberron, Ravenloft) were raised as a future consideration. Per the project
+Spelljammer (and other settings/splatbooks beyond the core SRD)
+were raised as a future consideration. Per the project
 owner's call, this is noted here as a flag for later scoping, not built now:
 
 - Spelljammer's player-facing additions (Giff, Thri-kreen, and other astral

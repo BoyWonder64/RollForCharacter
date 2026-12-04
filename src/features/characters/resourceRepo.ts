@@ -38,7 +38,23 @@ export type CharacterResource = {
   defaultMax?: number;
   /** Built-in only: the player's overriding max, if set. */
   overrideMax?: number;
+  /** Level the resource scales on (class level for class/subclass resources, character level otherwise). */
+  level: number;
+  /** Long rests left before it recharges again (`successLockoutLongRests`). 0 = normal. */
+  lockedLongRests: number;
+  /** Current pick for a `restChoice` resource (Fiendish Resilience), "" if none yet. */
+  choice: string;
 };
+
+/** What a short rest gives back for this resource, or undefined if it only recovers on a long rest. */
+export function shortRestRegainFor(resource: Pick<CharacterResource, "definition" | "level" | "max">): number | undefined {
+  const { shortRestRegain, shortRestRegainFromLevel } = resource.definition;
+  if (shortRestRegain !== undefined) return shortRestRegain === "all" ? resource.max : shortRestRegain;
+  if (shortRestRegainFromLevel && resource.level >= shortRestRegainFromLevel.level) {
+    return shortRestRegainFromLevel.amount;
+  }
+  return undefined;
+}
 
 type CharacterResourceOverride = InferSelectModel<typeof characterResourceOverrides>;
 
@@ -200,6 +216,7 @@ export async function listCharacterResources(
   const entries: {
     definition: ClassResourceDefinition;
     max: number;
+    level: number;
     customId?: number;
     description?: string;
     icon?: string;
@@ -209,18 +226,18 @@ export async function listCharacterResources(
     const progression = getClassProgression(character.ruleset, classId);
     for (const definition of progression?.resources ?? []) {
       const max = maxUses(definition, level, character);
-      if (max > 0) entries.push({ definition, max });
+      if (max > 0) entries.push({ definition, max, level });
     }
     const chosenSubclass = progression && subclass ? findSubclass(progression, subclass) : undefined;
     for (const definition of chosenSubclass?.resources ?? []) {
       const max = maxUses(definition, level, character);
-      if (max > 0) entries.push({ definition, max });
+      if (max > 0) entries.push({ definition, max, level });
     }
   }
   const race = getRaceDefinitionForCharacter(character);
   for (const definition of race.resources ?? []) {
     const max = maxUses(definition, character.level, character);
-    if (max > 0) entries.push({ definition, max });
+    if (max > 0) entries.push({ definition, max, level: character.level });
   }
   for (const row of await listCustomResourceRows(character.id)) {
     const definition = customRowToDefinition(row);
@@ -230,6 +247,7 @@ export async function listCharacterResources(
       entries.push({
         definition,
         max,
+        level: character.level,
         customId: row.id,
         description: row.description,
         icon: row.icon,
@@ -244,10 +262,12 @@ export async function listCharacterResources(
     .from(characterResourceUses)
     .where(eq(characterResourceUses.characterId, character.id));
   const remainingByResource = new Map(rows.map((row) => [row.resourceId, row.usesRemaining]));
+  const lockedByResource = new Map(rows.map((row) => [row.resourceId, row.lockedLongRests]));
+  const choiceByResource = new Map(rows.map((row) => [row.resourceId, row.choice]));
   const overrides = await listResourceOverrides(character.id);
 
   const result: CharacterResource[] = [];
-  for (const { definition, max: catalogMax, customId, description, icon, rollFormula } of entries) {
+  for (const { definition, max: catalogMax, level, customId, description, icon, rollFormula } of entries) {
     // House rules apply to built-in resources only; a custom one is edited directly.
     const override = customId === undefined ? overrides.get(definition.id) : undefined;
     const hidden = override?.hidden ?? false;
@@ -265,6 +285,9 @@ export async function listCharacterResources(
       hidden,
       defaultMax: customId === undefined ? catalogMax : undefined,
       overrideMax: override?.maxOverride ?? undefined,
+      level,
+      lockedLongRests: lockedByResource.get(definition.id) ?? 0,
+      choice: choiceByResource.get(definition.id) ?? "",
     });
   }
   return result;
@@ -470,7 +493,12 @@ export async function addResourceFromHomebrew(
   return row;
 }
 
-async function setRemaining(characterId: number, resourceId: string, remaining: number): Promise<void> {
+async function setRemaining(
+  characterId: number,
+  resourceId: string,
+  remaining: number,
+  lockedLongRests?: number
+): Promise<void> {
   const existing = await db
     .select()
     .from(characterResourceUses)
@@ -484,10 +512,12 @@ async function setRemaining(characterId: number, resourceId: string, remaining: 
   if (existing.length > 0) {
     await db
       .update(characterResourceUses)
-      .set({ usesRemaining: remaining })
+      .set(lockedLongRests === undefined ? { usesRemaining: remaining } : { usesRemaining: remaining, lockedLongRests })
       .where(eq(characterResourceUses.id, existing[0].id));
   } else {
-    await db.insert(characterResourceUses).values({ characterId, resourceId, usesRemaining: remaining });
+    await db
+      .insert(characterResourceUses)
+      .values({ characterId, resourceId, usesRemaining: remaining, lockedLongRests: lockedLongRests ?? 0 });
   }
   await touchCharacterUpdatedAt(characterId);
 }
@@ -515,22 +545,73 @@ export async function restoreResourceUse(character: Character, resourceId: strin
   await setRemaining(character.id, resourceId, Math.min(resource.max, resource.remaining + amount));
 }
 
-/** Restores every class resource to its max -- a long rest, which fully recharges everything regardless of each resource's `shortRestRegain`, except player-made resources set to manual recharge. */
+/**
+ * Starts a success lockout (`successLockoutLongRests`, e.g. Divine
+ * Intervention). The caller spends the use first with `spendResourceUse`.
+ */
+export async function lockResourceAfterSuccess(character: Character, resourceId: string): Promise<void> {
+  const resources = await listCharacterResources(character);
+  const resource = resources.find((r) => r.definition.id === resourceId);
+  const lockout = resource?.definition.successLockoutLongRests;
+  if (!resource || !lockout) return;
+  await setRemaining(character.id, resourceId, resource.remaining, lockout);
+}
+
+/** Sets a `restChoice` resource's pick (e.g. Fiendish Resilience's damage type). Rests leave it alone. */
+export async function setResourceChoice(character: Character, resourceId: string, choice: string): Promise<void> {
+  const resources = await listCharacterResources(character);
+  const resource = resources.find((r) => r.definition.id === resourceId);
+  if (!resource?.definition.restChoice) return;
+  if (choice !== "" && !resource.definition.restChoice.options.includes(choice)) return;
+  const existing = await db
+    .select()
+    .from(characterResourceUses)
+    .where(
+      and(eq(characterResourceUses.characterId, character.id), eq(characterResourceUses.resourceId, resourceId))
+    );
+  if (existing.length > 0) {
+    await db.update(characterResourceUses).set({ choice }).where(eq(characterResourceUses.id, existing[0].id));
+  } else {
+    await db
+      .insert(characterResourceUses)
+      .values({ characterId: character.id, resourceId, usesRemaining: resource.max, choice });
+  }
+  await touchCharacterUpdatedAt(character.id);
+}
+
+/** Ends a lockout early (the DM rules the 7 days have passed, or it was set by mistake). */
+export async function clearResourceLockout(character: Character, resourceId: string): Promise<void> {
+  const resources = await listCharacterResources(character);
+  const resource = resources.find((r) => r.definition.id === resourceId);
+  if (!resource || resource.lockedLongRests === 0) return;
+  await setRemaining(character.id, resourceId, resource.remaining, 0);
+}
+
+/**
+ * Restores every class resource to its max -- a long rest, which fully
+ * recharges everything regardless of each resource's `shortRestRegain`,
+ * except player-made resources set to manual recharge and a resource still
+ * under a success lockout (that rest counts one off the lockout instead).
+ */
 export async function restoreAllResources(character: Character): Promise<void> {
   const resources = await listCharacterResources(character);
   for (const resource of resources) {
     if (resource.definition.manualRecharge) continue;
+    if (resource.lockedLongRests > 0) {
+      const left = resource.lockedLongRests - 1;
+      await setRemaining(character.id, resource.definition.id, left === 0 ? resource.max : resource.remaining, left);
+      continue;
+    }
     await setRemaining(character.id, resource.definition.id, resource.max);
   }
 }
 
-/** Applies a short rest's recharge rules: "all" resets to max, a number regains that many uses (capped at max), and a resource with no `shortRestRegain` is left untouched. */
+/** Applies a short rest's recharge rules (see `shortRestRegainFor`): "all" resets to max, a number regains that many uses (capped at max), and a long-rest-only resource is left untouched. */
 export async function applyShortRestRecharge(character: Character): Promise<void> {
   const resources = await listCharacterResources(character);
   for (const resource of resources) {
-    if (resource.definition.shortRestRegain === undefined) continue;
-    const regain =
-      resource.definition.shortRestRegain === "all" ? resource.max : resource.definition.shortRestRegain;
+    const regain = shortRestRegainFor(resource);
+    if (regain === undefined || resource.lockedLongRests > 0) continue;
     const next = Math.min(resource.max, resource.remaining + regain);
     if (next !== resource.remaining) await setRemaining(character.id, resource.definition.id, next);
   }

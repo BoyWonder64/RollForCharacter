@@ -53,10 +53,10 @@ export function CurrencyModal({ visible, onClose, onConfirm }: CurrencyModalProp
 function CurrencyModalForm({ onClose, onConfirm }: Omit<CurrencyModalProps, "visible">) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   const [denomination, setDenomination] = useState<CurrencyDenomination>("gold");
   const [amountText, setAmountText] = useState("");
-  const coinIcon = iconsEnabled ? getCampaignItemIcon(iconStyle, "coin") : undefined;
+  const coinIcon = iconsEnabled ? getCampaignItemIcon("coin") : undefined;
 
   function handleConfirm(sign: 1 | -1) {
     const amount = parseInt(amountText, 10);

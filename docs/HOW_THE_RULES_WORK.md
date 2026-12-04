@@ -1,18 +1,18 @@
-# How D&D works
+# How the tabletop rules work
 
-A plain-language overview of core tabletop D&D mechanics, for anyone working
+A plain-language overview of core tabletop roleplaying mechanics (5th Edition and 3.5), for anyone working
 on this app who isn't already a player. This describes the *default* rules
 (mostly 5th Edition's, since that's the most common baseline) — **every
 single rule below is a default a table can and does override**. That's not
 a footnote, it's the actual design center of the game: the rulebooks are a
-starting point, the Dungeon Master (DM) is the final authority at their own
+starting point, the Game Master (GM, called the DM in this app) is the final authority at their own
 table, and reskinning/homebrewing is normal, expected play. See
 "Customization is the default" at the end for how that shows up concretely,
 and how this app is built to not fight it.
 
 ## The basic loop
 
-D&D is a cooperative storytelling game played with dice as the arbiter of
+The game is a cooperative storytelling game played with dice as the arbiter of
 uncertainty:
 
 1. The **DM** describes a situation (a room, an NPC, a monster).
@@ -165,12 +165,11 @@ play:
   subclasses, spells, and magic items circulate constantly, built by players
   and DMs with no official sanction, and get used at tables exactly like
   official content.
-- **Editions and rule systems are themselves swappable.** "D&D" isn't one
+- **Editions and rule systems are themselves swappable.** The game isn't one
   fixed ruleset — 5th Edition (2014), 5th Edition (2024 revision), and 3.5
   Edition are meaningfully different rule systems (different skill lists,
   different save math, different spell-slot tables), and plenty of tables
-  mix in third-party systems (Pathfinder grew out of exactly this kind of
-  divergence) or invent their own from scratch.
+  mix in third-party systems or invent their own from scratch.
 - **Settings/splatbooks layer on top** of a base ruleset without changing
   its core mechanics — e.g. Spelljammer adds setting-specific races and
   equipment on top of 5e's existing class/leveling rules, rather than being
@@ -187,7 +186,7 @@ play:
 `src/data/rulesets/<id>/` (currently `5e` [2014], `5e-2024`, and `3.5e`),
 registered generically in `src/data/rulesets/index.ts` so the onboarding
 wizard, leveling data, and dice roller all pick up a new ruleset
-automatically rather than hardcoding "D&D 5e" assumptions anywhere. Within
+automatically rather than hardcoding 5th Edition assumptions anywhere. Within
 a ruleset, race/class pickers include a **"Custom…"** option specifically so
 homebrew content isn't a dead end, and Background is deliberately a
 free-text field rather than a fixed catalog (partly a licensing call, partly

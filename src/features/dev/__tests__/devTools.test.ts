@@ -1,7 +1,7 @@
 import { createCharacter, getCharacter, listCharacters, updateCharacter } from "../../characters/characterRepo";
 import { addGearItem } from "../../characters/gearRepo";
 import { listSpellSlots } from "../../spells/spellRepo";
-import { buildCharacterDocument } from "../../sync/characterDocument";
+import { buildCharacterDocument } from "../../characters/characterDocument";
 import { createSampleCharacter, duplicateCharacter, rulesetWarnings, runDataHealthCheck } from "../devTools";
 
 jest.mock("../../../db/client");

@@ -6,7 +6,7 @@ import { Stack } from "expo-router";
 import { useTheme } from "../theme/ThemeContext";
 import type { Theme } from "../theme/colors";
 import { Button } from "../components/Button";
-import { RULESETS, DEFAULT_RULESET } from "../data/rulesets";
+import { RULESETS, DEFAULT_RULESET, describeRuleset, isHomebrewRuleset } from "../data/rulesets";
 import {
   listHomebrewWeapons,
   deleteHomebrewWeapon,
@@ -322,8 +322,9 @@ export default function HomebrewLibraryScreen() {
 
   const activeCategory = CATEGORIES.find((c) => c.key === category)!;
 
+  // Homebrew-ruleset characters can take entries made under any ruleset.
   const addToCharacterTargets = activeCategory.usesRuleset
-    ? characters.filter((c) => c.ruleset === ruleset)
+    ? characters.filter((c) => c.ruleset === ruleset || isHomebrewRuleset(c.ruleset))
     : characters;
 
   return (
@@ -344,11 +345,7 @@ export default function HomebrewLibraryScreen() {
             <ChoiceRow
               key={r.id}
               label={r.label}
-              sublabel={
-                full
-                  ? `${full.classes.length} classes · ${full.races.length} races · ${full.spells.length} spells`
-                  : ""
-              }
+              sublabel={full ? describeRuleset(full) : ""}
               selected={ruleset === r.id}
               onPress={() => setRuleset(r.id)}
             />

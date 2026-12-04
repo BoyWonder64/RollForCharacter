@@ -49,7 +49,11 @@ export const RACES_5E: RaceDefinition[] = [
     speed: 25,
     size: "Medium",
     abilityBonuses: { constitution: 2 },
+    // Tool Proficiency.
+    toolChoice: { options: ["Smith's tools", "Brewer's supplies", "Mason's tools"] },
     summary: "Sturdy and resilient, with poison resistance, darkvision, and stonecunning.",
+    // Dwarven Combat Training.
+    weaponProficiencies: ["Battleaxe", "Handaxe", "Light Hammer", "Warhammer"],
     languages: { granted: ["common", "dwarvish"] },
     traits: [
       {
@@ -90,6 +94,8 @@ export const RACES_5E: RaceDefinition[] = [
     size: "Medium",
     abilityBonuses: { dexterity: 2 },
     summary: "Keen senses, fey ancestry, and trance instead of sleep.",
+    // Keen Senses.
+    skillProficiencies: ["perception"],
     languages: { granted: ["common", "elvish"] },
     traits: [
       {
@@ -137,6 +143,8 @@ export const RACES_5E: RaceDefinition[] = [
     speed: 30,
     size: "Medium",
     abilityBonuses: { charisma: 2 },
+    // Skill Versatility.
+    skillChoice: { count: 2 },
     chooseAbilityBonus: { count: 2, amount: 1, excluding: ["charisma"] },
     summary: "Fey ancestry and skill versatility, caught between two worlds.",
     languages: { granted: ["common", "elvish"], choice: { count: 1 } },
@@ -160,6 +168,8 @@ export const RACES_5E: RaceDefinition[] = [
     speed: 30,
     size: "Medium",
     abilityBonuses: { strength: 2, constitution: 1 },
+    // Menacing.
+    skillProficiencies: ["intimidation"],
     summary: "Relentless endurance lets you shrug off a killing blow once per rest.",
     languages: { granted: ["common", "orc"] },
     traits: [
@@ -243,6 +253,12 @@ export const RACES_5E: RaceDefinition[] = [
     speed: 30,
     size: "Medium",
     abilityBonuses: { intelligence: 1, charisma: 2 },
+    // Infernal Legacy.
+    spells: [
+      { slug: "thaumaturgy", name: "Thaumaturgy", level: 0, atCharacterLevel: 1 },
+      { slug: "hellish-rebuke", name: "Hellish Rebuke", level: 1, atCharacterLevel: 3 },
+      { slug: "darkness", name: "Darkness", level: 2, atCharacterLevel: 5 },
+    ],
     summary: "Infernal heritage grants fire resistance and innate magic.",
     languages: { granted: ["common", "infernal"] },
     traits: [

@@ -17,11 +17,14 @@ export function DmEncountersModal({
   hasCreatures,
   onClose,
   onChanged,
+  onLoaded,
 }: {
   visible: boolean;
   hasCreatures: boolean;
   onClose: () => void;
   onChanged: () => void;
+  /** Called instead of `onChanged` after a saved encounter replaces the current one. */
+  onLoaded?: () => Promise<void> | void;
 }) {
   const theme = useTheme();
   const styles = useMemo(() => createDmStyles(theme), [theme]);
@@ -46,7 +49,8 @@ export function DmEncountersModal({
   function handleLoad(encounter: SavedEncounter) {
     const run = async () => {
       await loadSavedEncounter(encounter.id);
-      onChanged();
+      if (onLoaded) await onLoaded();
+      else onChanged();
       onClose();
     };
     if (!hasCreatures) {

@@ -127,7 +127,7 @@ const BURST_ANGLES = Array.from(
 export default function DiceRollerScreen() {
   const theme = useTheme();
   const { setActiveCharacter } = useThemeContext();
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   const { dmMode } = useDmMode();
   const { historyEnabled } = useRollHistorySetting();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -514,7 +514,7 @@ export default function DiceRollerScreen() {
   }
 
   const abilityChoices = mode === "attack" ? ATTACK_ABILITIES : ABILITIES;
-  const diceIcon = iconsEnabled ? getTabIcon(iconStyle, "dice-roller") : undefined;
+  const diceIcon = iconsEnabled ? getTabIcon("dice-roller") : undefined;
   const caster = selectedCharacter ? spellSaveDc(selectedCharacter) : undefined;
   const skillCatalog = getRulesetCatalog(selectedCharacter?.ruleset ?? DEFAULT_RULESET).skills;
   const idleDieType: DieType = mode === "freeform" ? (inferDieType(expression) ?? "d20") : "d20";

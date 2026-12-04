@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Image, Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../../../components/AppText";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import {
   ALIGNMENTS,
   CUSTOM_CLASS_FALLBACK,
   CUSTOM_OPTION_ID,
   CUSTOM_RACE_FALLBACK,
   DEFAULT_RULESET,
+  HOMEBREW_RULESET,
   RULESETS,
+  describeRuleset,
   getRulesetCatalog,
   type ClassDefinition,
   type ClassTrait,
@@ -25,6 +27,7 @@ import {
 } from "../../../features/characters/startingEquipment";
 import { applyStartingGear } from "../../../features/characters/startingGearRepo";
 import { StartingEquipmentStep } from "../../../components/StartingEquipmentStep";
+import { Button } from "../../../components/Button";
 import {
   appendHomebrewFeatures,
   applyRaceAbilityBonuses,
@@ -49,9 +52,21 @@ import {
   abilityModifier,
   createCharacterFromOnboarding,
   getCharacter,
+  listCharacters,
   updateCharacter,
 } from "../../../features/characters/characterRepo";
+import { useSupporter } from "../../../features/supporter/SupporterContext";
+import { CHARACTER_LIMIT_MESSAGE, canCreateCharacter } from "../../../features/supporter/entitlements";
 import { addResolvedFeat } from "../../../features/characters/featRepo";
+import {
+  listHomebrewClasses,
+  listHomebrewRaces,
+  listHomebrewSubclasses,
+  type HomebrewClassRow,
+  type HomebrewRaceRow,
+  type HomebrewSubclassRow,
+} from "../../../features/characters/homebrewRepo";
+import { HouseRulesEditor, STOCK_HOUSE_RULES, type HouseRulesValues } from "../../../components/HouseRulesEditor";
 import { rollDie } from "../../../features/dice/diceEngine";
 import { FeatPickerModal } from "../../../components/FeatPickerModal";
 import {
@@ -69,12 +84,14 @@ import {
 import { SubclassPicker } from "../../../components/SubclassPicker";
 import { xpThresholdForLevel } from "../../../features/characters/xpTable";
 import type { AbilityScoreKey } from "../../../types/models";
+import { grantRaceSpells } from "../../../features/characters/raceSpells";
 import { useTheme } from "../../../theme/ThemeContext";
 import type { Theme } from "../../../theme/colors";
 import { useIconSettings } from "../../../features/icons/IconSettingsContext";
 import { getSpellSchoolIcon } from "../../../features/icons/iconAssets";
 import { DoneAccessory } from "../../../components/DoneAccessory";
-import { withAlpha } from "../../../theme/alpha";
+import { withAlpha } from "../../../theme/alpha";
+
 import { formatRulesText } from "../../../features/catalog/formatRulesText";
 
 const ALL_STEPS = [
@@ -90,6 +107,8 @@ const ALL_STEPS = [
   "level",
   "subclass",
   "experience",
+  // Homebrew ruleset only: every house rule, switched on by default.
+  "houseRules",
   "abilities",
   // Levels above 1 only: the Ability Score Improvements / feats the character
   // would have taken on the way up, then HP for every level gained. Both come
@@ -136,7 +155,28 @@ function clampLevel(value: string): number {
 
 export default function NewCharacterScreen() {
   const theme = useTheme();
+  const supporter = useSupporter();
   const styles = useMemo(() => createStyles(theme), [theme]);
+
+  // Refuse to open the wizard at the free limit, however it was reached (deep
+  // link, back navigation, a character made elsewhere meanwhile), so nobody
+  // fills in a whole character only to be blocked at the end. handleCreate
+  // re-checks on save as the final guard.
+  const { unlocked, promptUnlock } = supporter;
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      listCharacters().then((existing) => {
+        if (cancelled || canCreateCharacter(existing.length, unlocked)) return;
+        promptUnlock(CHARACTER_LIMIT_MESSAGE);
+        if (router.canGoBack()) router.back();
+        else router.replace("/(tabs)/characters");
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [unlocked, promptUnlock])
+  );
 
   // Custom-text fields ("Type your own race/class/weapon") tend to sit below
   // a long list of choices, so the keyboard can still crowd them even with
@@ -163,7 +203,7 @@ export default function NewCharacterScreen() {
       setLivePreview((prev) => (prev?.key === key ? { ...prev, value: text } : prev));
     };
   }
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   const [stepIndex, setStepIndex] = useState(0);
 
   const [ruleset, setRuleset] = useState(DEFAULT_RULESET);
@@ -197,6 +237,18 @@ export default function NewCharacterScreen() {
   const [customClassWeaponProficiencies, setCustomClassWeaponProficiencies] = useState("");
   const [customClassTraits, setCustomClassTraits] = useState<ClassTrait[]>([]);
   const [newClassTraitName, setNewClassTraitName] = useState("");
+
+  // Homebrew ruleset only: the player's homebrew library (every ruleset's
+  // entries), offered on the race/class steps. Picking one prefills the
+  // Custom builder below it (still editable) and records a provenance
+  // backpointer, same as taking it from the Homebrew Library screen.
+  const [libraryRaces, setLibraryRaces] = useState<HomebrewRaceRow[]>([]);
+  const [libraryClasses, setLibraryClasses] = useState<HomebrewClassRow[]>([]);
+  const [librarySubclasses, setLibrarySubclasses] = useState<HomebrewSubclassRow[]>([]);
+  const [homebrewRaceId, setHomebrewRaceId] = useState<number | null>(null);
+  const [homebrewClassId, setHomebrewClassId] = useState<number | null>(null);
+  const [homebrewSubclassId, setHomebrewSubclassId] = useState<number | null>(null);
+  const [houseRules, setHouseRules] = useState<HouseRulesValues>(STOCK_HOUSE_RULES);
   const [newClassTraitDescription, setNewClassTraitDescription] = useState("");
 
   const [background, setBackground] = useState("");
@@ -278,10 +330,77 @@ export default function NewCharacterScreen() {
   // one allows) -- cleared right where race/ruleset are chosen rather than
   // via an effect.
   function selectRuleset(id: string) {
+    if (id !== ruleset) {
+      // Race/class ids belong to one ruleset's catalog; a stale pick from
+      // another one wouldn't resolve.
+      setRaceId(null);
+      setClassId(null);
+      setHomebrewRaceId(null);
+      setHomebrewClassId(null);
+      setHomebrewSubclassId(null);
+      setSubclass("");
+      setHouseRules(
+        getRulesetCatalog(id).homebrewOnly ? { ...STOCK_HOUSE_RULES, homebrewEnabled: true } : STOCK_HOUSE_RULES,
+      );
+    }
     setRuleset(id);
     setSelectedExtraLanguageIds(new Set());
     setBackgroundAbilityBonuses({});
   }
+
+  // Reloaded on focus so entries made in the Homebrew Library (reachable
+  // from the race/class steps) show up when the player comes back.
+  useFocusEffect(
+    useCallback(() => {
+      if (!catalog.homebrewOnly) return;
+      let active = true;
+      Promise.all([listHomebrewRaces(), listHomebrewClasses(), listHomebrewSubclasses()]).then(
+        ([races, classes, subclasses]) => {
+          if (!active) return;
+          setLibraryRaces(races);
+          setLibraryClasses(classes);
+          setLibrarySubclasses(subclasses);
+        },
+      );
+      return () => {
+        active = false;
+      };
+    }, [catalog.homebrewOnly]),
+  );
+
+  function pickLibraryRace(row: HomebrewRaceRow) {
+    setCollapsedDetail(null);
+    setRaceId(CUSTOM_OPTION_ID);
+    setHomebrewRaceId(row.id);
+    setSelectedExtraLanguageIds(new Set());
+    setRaceLineage("");
+    setRaceTool("");
+    setCustomRaceName(row.name);
+    setCustomRaceAbilityBonuses(row.abilityBonuses);
+    setCustomRaceSize(row.size === "Small" ? "Small" : "Medium");
+    setCustomRaceSpeed(String(row.speed));
+    setCustomRaceTraits(row.traits);
+  }
+
+  /** The blank "Custom…" race. Clears a library pick's prefilled fields so it really starts blank. */
+  function pickCustomRace() {
+    if (homebrewRaceId !== null) {
+      setHomebrewRaceId(null);
+      setCustomRaceName("");
+      setCustomRaceAbilityBonuses({});
+      setCustomRaceSize("Medium");
+      setCustomRaceSpeed("30");
+      setCustomRaceTraits([]);
+      setRaceId(CUSTOM_OPTION_ID);
+      return;
+    }
+    selectRace(CUSTOM_OPTION_ID);
+  }
+
+  // Race sub-choices: a lineage/legacy that grants spells (2024 Elf, Gnome,
+  // Tiefling) and a tool pick (2014 Dwarf). Both optional; reset with the race.
+  const [raceLineage, setRaceLineage] = useState("");
+  const [raceTool, setRaceTool] = useState("");
 
   // Tapping the already-selected race/class row collapses its detail panel; tapping again re-opens it.
   const [collapsedDetail, setCollapsedDetail] = useState<string | null>(null);
@@ -293,7 +412,10 @@ export default function NewCharacterScreen() {
     }
     setCollapsedDetail(null);
     setRaceId(id);
+    if (id !== CUSTOM_OPTION_ID) setHomebrewRaceId(null);
     setSelectedExtraLanguageIds(new Set());
+    setRaceLineage("");
+    setRaceTool("");
   }
 
   const [customLanguageText, setCustomLanguageText] = useState("");
@@ -388,7 +510,7 @@ export default function NewCharacterScreen() {
     ? {
         ...selectedClass,
         armorProficiencies: effectiveArmorProficiencies(selectedClass, chosenSubclass),
-        weaponProficiencies: effectiveWeaponProficiencies(selectedClass, chosenSubclass),
+        weaponProficiencies: effectiveWeaponProficiencies(selectedClass, chosenSubclass, selectedRace),
       }
     : null;
 
@@ -430,6 +552,7 @@ export default function NewCharacterScreen() {
     if (s === "asi") return asiLevels.length > 0;
     if (s === "hp") return levelNum > 1 && selectedClass !== null;
     if (s === "features") return isCustomClass && levelNum > 1;
+    if (s === "houseRules") return !!catalog.homebrewOnly;
     if (s === "spells") return isSpellcaster;
     if (s === "equipment") return hasEquipmentChoices;
     if (s === "subclass") return offersSubclass;
@@ -477,17 +600,53 @@ export default function NewCharacterScreen() {
         }
       : { classSkills: [], otherSkills: catalog.skills };
 
+  // Race traits: skills granted outright (2014 Keen Senses, Menacing) are
+  // shown locked on and don't use up a pick; a race skill choice (Skill
+  // Versatility, Skillful) adds picks on top of the class's.
+  const raceSkillIds = new Set(selectedRace?.skillProficiencies ?? []);
+  const raceSkillChoice = selectedRace?.skillChoice;
+  const totalSkillPicks = skillChoiceSpec.count + (raceSkillChoice?.count ?? 0);
+  const pickedSkillCount = Array.from(selectedSkillIds).filter((id) => !raceSkillIds.has(id)).length;
+  const raceSkillChoiceHint = raceSkillChoice
+    ? ` ${selectedRace?.name} adds ${raceSkillChoice.count} more${
+        raceSkillChoice.options
+          ? ` (${raceSkillChoice.options
+              .map((id) => catalog.skills.find((s) => s.id === id)?.name ?? id)
+              .join(", ")})`
+          : " of your choice"
+      }.`
+    : "";
+
   function toggleSkillSelection(skillId: string) {
+    if (raceSkillIds.has(skillId)) return;
     setSelectedSkillIds((prev) => {
       const next = new Set(prev);
       if (next.has(skillId)) {
         next.delete(skillId);
       } else {
-        if (next.size >= skillChoiceSpec.count) return prev;
+        if (Array.from(next).filter((id) => !raceSkillIds.has(id)).length >= totalSkillPicks) return prev;
         next.add(skillId);
       }
       return next;
     });
+  }
+
+  function renderSkillCard(skill: { id: string; name: string; ability: AbilityScoreKey }) {
+    const fromRace = raceSkillIds.has(skill.id);
+    const selected = fromRace || selectedSkillIds.has(skill.id);
+    return (
+      <Pressable
+        key={skill.id}
+        onPress={() => toggleSkillSelection(skill.id)}
+        disabled={fromRace}
+        style={[styles.skillCard, selected && styles.skillCardActive]}
+      >
+        <Text style={[styles.skillCardText, selected && styles.skillCardTextActive]}>{skill.name}</Text>
+        <Text style={[styles.skillCardSub, selected && styles.skillCardTextActive]}>
+          {fromRace ? `${ABILITY_LABELS[skill.ability]} · ${selectedRace?.name}` : ABILITY_LABELS[skill.ability]}
+        </Text>
+      </Pressable>
+    );
   }
 
   function selectClass(id: string) {
@@ -497,6 +656,7 @@ export default function NewCharacterScreen() {
     }
     setCollapsedDetail(null);
     setClassId(id);
+    if (id !== CUSTOM_OPTION_ID) setHomebrewClassId(null);
     setSubclass("");
     setSelectedSkillIds(new Set());
     setEquipmentSelection(EMPTY_SELECTION);
@@ -504,7 +664,68 @@ export default function NewCharacterScreen() {
     setAsiChoices({});
     setHpRolls([]);
     setHomebrewFeatures([]);
+    setHomebrewSubclassId(null);
   }
+
+  /** Clears everything that belongs to the previously picked class (same resets as `selectClass`). */
+  function resetClassDependents() {
+    setCollapsedDetail(null);
+    setSubclass("");
+    setSelectedSkillIds(new Set());
+    setEquipmentSelection(EMPTY_SELECTION);
+    setAsiChoices({});
+    setHpRolls([]);
+    setHomebrewFeatures([]);
+    setHomebrewSubclassId(null);
+  }
+
+  function pickLibraryClass(row: HomebrewClassRow) {
+    if (classId === CUSTOM_OPTION_ID && homebrewClassId === row.id) return;
+    resetClassDependents();
+    setClassId(CUSTOM_OPTION_ID);
+    setHomebrewClassId(row.id);
+    setCustomClassName(row.name);
+    setCustomClassHitDie(([6, 8, 10, 12] as const).find((d) => d === row.hitDie) ?? 8);
+    setCustomClassSavingThrows(row.savingThrows);
+    setCustomClassArmorProficiencies(row.armorProficiencies.join(", "));
+    setCustomClassWeaponProficiencies(row.weaponProficiencies.join(", "));
+    setCustomClassTraits(row.traits);
+  }
+
+  /** The blank "Custom…" class. Clears a library pick's prefilled fields so it really starts blank. */
+  function pickCustomClass() {
+    if (homebrewClassId !== null) {
+      resetClassDependents();
+      setHomebrewClassId(null);
+      setCustomClassName("");
+      setCustomClassHitDie(8);
+      setCustomClassSavingThrows([]);
+      setCustomClassArmorProficiencies("");
+      setCustomClassWeaponProficiencies("");
+      setCustomClassTraits([]);
+      setClassId(CUSTOM_OPTION_ID);
+      return;
+    }
+    selectClass(CUSTOM_OPTION_ID);
+  }
+
+  function toggleLibrarySubclass(row: HomebrewSubclassRow) {
+    if (homebrewSubclassId === row.id) {
+      setHomebrewSubclassId(null);
+      setSubclass("");
+    } else {
+      setHomebrewSubclassId(row.id);
+      setSubclass(row.name);
+    }
+  }
+
+  // Library subclasses whose parent is the picked library class (stored by
+  // its numeric id, the "type a homebrew class's id" convention in
+  // HomebrewSubclassModal).
+  const subclassesForLibraryClass =
+    homebrewClassId === null
+      ? []
+      : librarySubclasses.filter((sc) => sc.parentClassId.trim() === String(homebrewClassId));
 
   function selectLevel(n: number) {
     setLevel(String(n));
@@ -769,6 +990,8 @@ export default function NewCharacterScreen() {
         return true;
       case "experience":
         return usesXp !== null;
+      case "houseRules":
+        return true;
       case "abilities": {
         const allAssigned = ABILITY_KEYS.every((key) => assignments[key] !== undefined);
         if (!allAssigned) return false;
@@ -868,6 +1091,14 @@ export default function NewCharacterScreen() {
 
   async function handleCreate() {
     if (creatingRef.current) return;
+    // The list screen already checks this; checking again here covers deep
+    // links and a character created in another tab meanwhile.
+    const existing = await listCharacters();
+    if (!canCreateCharacter(existing.length, supporter.unlocked)) {
+      supporter.promptUnlock(CHARACTER_LIMIT_MESSAGE);
+      return;
+    }
+    if (creatingRef.current) return;
     creatingRef.current = true;
     setCreating(true);
     try {
@@ -892,14 +1123,17 @@ export default function NewCharacterScreen() {
       ruleset,
       race: raceNameValue,
       className: classNameValue,
-      subclass: offersSubclass ? subclass.trim() : "",
+      // A homebrew-library subclass can be picked for a library class, which
+      // otherwise never offers the subclass step.
+      subclass: offersSubclass || homebrewSubclassId !== null ? subclass.trim() : "",
       background: background.trim(),
       alignment: alignment ?? "",
       personalityTraits: personalityTraits.trim(),
       ideals: ideals.trim(),
       bonds: bonds.trim(),
       flaws: flaws.trim(),
-      otherProficiencies: otherProficiencies.trim(),
+      otherProficiencies: [otherProficiencies.trim(), raceTool].filter(Boolean).join(", "),
+      raceLineage: raceId === CUSTOM_OPTION_ID ? "" : raceLineage,
       featuresAndTraits: featuresText,
       languages: catalog.languages
         ? [...languageGrant.granted, ...Array.from(selectedExtraLanguageIds)]
@@ -915,7 +1149,7 @@ export default function NewCharacterScreen() {
       intelligence: scoresForCreate.intelligence,
       wisdom: scoresForCreate.wisdom,
       charisma: scoresForCreate.charisma,
-      skillProficiencies: Array.from(selectedSkillIds),
+      skillProficiencies: Array.from(new Set([...selectedSkillIds, ...raceSkillIds])),
       notes: "",
       usesXp: usesXp ?? false,
       experiencePoints: usesXp ? xpThresholdForLevel(ruleset, levelNum) : 0,
@@ -942,6 +1176,10 @@ export default function NewCharacterScreen() {
             customClassTraits,
           }
         : {}),
+      homebrewRaceId: raceId === CUSTOM_OPTION_ID ? homebrewRaceId : null,
+      homebrewClassId: classId === CUSTOM_OPTION_ID ? homebrewClassId : null,
+      homebrewSubclassId: classId === CUSTOM_OPTION_ID ? homebrewSubclassId : null,
+      ...(catalog.homebrewOnly ? { houseRules } : {}),
     });
     // Portrait is cosmetic: a failure to save it shouldn't lose the character.
     try {
@@ -965,6 +1203,8 @@ export default function NewCharacterScreen() {
     for (const spellId of selectedSpellIds) {
       await addCatalogSpellToCharacter(created.id, spellId);
     }
+    // Race and lineage spells (Tiefling Thaumaturgy, Elven Lineage, ...) up to the starting level.
+    await grantRaceSpells(created.id);
     // Feats last: they apply their own ability increases on top of the saved
     // scores and recompute AC from the gear that's now on the character.
     // Re-read the character each time so a second feat sees the first's changes.
@@ -1012,7 +1252,7 @@ export default function NewCharacterScreen() {
               <ChoiceRow
                 key={rs.id}
                 label={rs.label}
-                sublabel={`${rs.classes.length} classes · ${rs.races.length} races · ${rs.spells.length} spells`}
+                sublabel={describeRuleset(rs)}
                 selected={ruleset === rs.id}
                 onPress={() => selectRuleset(rs.id)}
               />
@@ -1109,16 +1349,101 @@ export default function NewCharacterScreen() {
                         {race.traits.map((t) => t.name).join(", ")}
                       </Text>
                     )}
+                    {race.lineageChoice && (
+                      <>
+                        <Text style={styles.detailRow}>
+                          <Text style={styles.detailLabel}>{race.lineageChoice.label}: </Text>
+                          pick one. Its spells are added to your spell list (more at levels 3 and 5).
+                        </Text>
+                        <View style={styles.skillGrid}>
+                          {race.lineageChoice.options.map((option) => {
+                            const selected = raceLineage === option.id;
+                            return (
+                              <Pressable
+                                key={option.id}
+                                onPress={() => setRaceLineage(selected ? "" : option.id)}
+                                style={[styles.skillCard, selected && styles.skillCardActive]}
+                              >
+                                <Text style={[styles.skillCardText, selected && styles.skillCardTextActive]}>
+                                  {option.name}
+                                </Text>
+                                <Text style={[styles.skillCardSub, selected && styles.skillCardTextActive]}>
+                                  {option.spells.map((sp) => sp.name).join(", ")}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      </>
+                    )}
+                    {race.toolChoice && (
+                      <>
+                        <Text style={styles.detailRow}>
+                          <Text style={styles.detailLabel}>Tool Proficiency: </Text>
+                          pick one.
+                        </Text>
+                        <View style={styles.skillGrid}>
+                          {race.toolChoice.options.map((tool) => {
+                            const selected = raceTool === tool;
+                            return (
+                              <Pressable
+                                key={tool}
+                                onPress={() => setRaceTool(selected ? "" : tool)}
+                                style={[styles.skillCard, selected && styles.skillCardActive]}
+                              >
+                                <Text style={[styles.skillCardText, selected && styles.skillCardTextActive]}>
+                                  {tool}
+                                </Text>
+                              </Pressable>
+                            );
+                          })}
+                        </View>
+                      </>
+                    )}
                   </View>
                 )}
               </View>
             ))}
+            {catalog.homebrewOnly && (
+              <View>
+                <Text style={styles.customBuilderLabel}>From your Homebrew Library</Text>
+                {libraryRaces.length === 0 ? (
+                  <Text style={styles.hint}>
+                    No homebrew races yet. Build one with Custom… below, or make reusable ones in the
+                    Homebrew Library.
+                  </Text>
+                ) : (
+                  libraryRaces.map((row) => (
+                    <ChoiceRow
+                      key={`library-race-${row.id}`}
+                      label={row.name}
+                      sublabel={describeLibraryRace(row)}
+                      selected={raceId === CUSTOM_OPTION_ID && homebrewRaceId === row.id}
+                      onPress={() => pickLibraryRace(row)}
+                    />
+                  ))
+                )}
+                <View style={styles.libraryButton}>
+                  <Button
+                    title="Open Homebrew Library"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => router.push("/homebrew")}
+                  />
+                </View>
+              </View>
+            )}
             <ChoiceRow
               label="Custom…"
               sublabel="Type your own race"
-              selected={raceId === CUSTOM_OPTION_ID}
-              onPress={() => selectRace(CUSTOM_OPTION_ID)}
+              selected={raceId === CUSTOM_OPTION_ID && homebrewRaceId === null}
+              onPress={pickCustomRace}
             />
+            {raceId === CUSTOM_OPTION_ID && homebrewRaceId !== null && (
+              <Text style={styles.hint}>
+                Filled in from your library. Changes here only affect this character.
+              </Text>
+            )}
             {raceId === CUSTOM_OPTION_ID && (
               <TextInput
                 style={styles.input}
@@ -1392,12 +1717,76 @@ export default function NewCharacterScreen() {
                 )}
               </View>
             ))}
+            {catalog.homebrewOnly && (
+              <View>
+                <Text style={styles.customBuilderLabel}>From your Homebrew Library</Text>
+                {libraryClasses.length === 0 ? (
+                  <Text style={styles.hint}>
+                    No homebrew classes yet. Build one with Custom… below, or make reusable ones in the
+                    Homebrew Library.
+                  </Text>
+                ) : (
+                  libraryClasses.map((row) => {
+                    const selected = classId === CUSTOM_OPTION_ID && homebrewClassId === row.id;
+                    return (
+                      <View key={`library-class-${row.id}`}>
+                        <ChoiceRow
+                          label={row.name}
+                          sublabel={describeLibraryClass(row)}
+                          selected={selected}
+                          onPress={() => pickLibraryClass(row)}
+                        />
+                        {selected && subclassesForLibraryClass.length > 0 && (
+                          <View style={styles.detailPanel}>
+                            <Text style={styles.detailRow}>
+                              <Text style={styles.detailLabel}>Subclass: </Text>
+                              optional, pick one from your library.
+                            </Text>
+                            <View style={styles.skillGrid}>
+                              {subclassesForLibraryClass.map((sc) => {
+                                const scSelected = homebrewSubclassId === sc.id;
+                                return (
+                                  <Pressable
+                                    key={sc.id}
+                                    onPress={() => toggleLibrarySubclass(sc)}
+                                    style={[styles.skillCard, scSelected && styles.skillCardActive]}
+                                  >
+                                    <Text
+                                      style={[styles.skillCardText, scSelected && styles.skillCardTextActive]}
+                                    >
+                                      {sc.name}
+                                    </Text>
+                                  </Pressable>
+                                );
+                              })}
+                            </View>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })
+                )}
+                <View style={styles.libraryButton}>
+                  <Button
+                    title="Open Homebrew Library"
+                    variant="secondary"
+                    size="sm"
+                    onPress={() => router.push("/homebrew")}
+                  />
+                </View>
+              </View>
+            )}
             <ChoiceRow
               label="Custom…"
               sublabel="Type your own class"
-              selected={classId === CUSTOM_OPTION_ID}
-              onPress={() => selectClass(CUSTOM_OPTION_ID)}
+              selected={classId === CUSTOM_OPTION_ID && homebrewClassId === null}
+              onPress={pickCustomClass}
             />
+            {classId === CUSTOM_OPTION_ID && homebrewClassId !== null && (
+              <Text style={styles.hint}>
+                Filled in from your library. Changes here only affect this character.
+              </Text>
+            )}
             {classId === CUSTOM_OPTION_ID && (
               <TextInput
                 style={styles.input}
@@ -1810,6 +2199,20 @@ export default function NewCharacterScreen() {
           </View>
         )}
 
+        {step === "houseRules" && (
+          <View>
+            <Text style={styles.title}>House rules</Text>
+            <Text style={styles.hint}>
+              Homebrew characters start with house rules switched on. Adjust any of them now, or later
+              from Edit.
+            </Text>
+            <HouseRulesEditor
+              value={houseRules}
+              onChange={(key, value) => setHouseRules((prev) => ({ ...prev, [key]: value }))}
+            />
+          </View>
+        )}
+
         {step === "abilities" && (
           <View>
             <Text style={styles.title}>Assign ability scores</Text>
@@ -2214,12 +2617,14 @@ export default function NewCharacterScreen() {
           <View>
             <Text style={styles.title}>Skill Proficiencies</Text>
             <Text style={styles.hint}>
-              Choose {skillChoiceSpec.count} skills this character is proficient in — you
+              Choose {totalSkillPicks} skills this character is proficient in — you
               aren&apos;t limited to your class&apos;s usual list, so pick whatever fits your
               character.{" "}
               {groupedSkillOptions.classSkills.length > 0
                 ? `${selectedClass?.name}'s usual skills are grouped first for reference.`
-                : ""}{" "}
+                : ""}
+              {raceSkillChoiceHint}
+              {raceSkillIds.size > 0 ? ` ${selectedRace?.name} skills are already marked and don't use a pick.` : ""}{" "}
               Background-granted skills aren&apos;t tracked separately yet, so include those here
               too if you know them.
             </Text>
@@ -2227,25 +2632,7 @@ export default function NewCharacterScreen() {
               <>
                 <Text style={styles.equipmentGroupLabel}>{selectedClass?.name}&apos;s Skills</Text>
                 <View style={styles.skillGrid}>
-                  {groupedSkillOptions.classSkills.map((skill) => {
-                    const selected = selectedSkillIds.has(skill.id);
-                    return (
-                      <Pressable
-                        key={skill.id}
-                        onPress={() => toggleSkillSelection(skill.id)}
-                        style={[styles.skillCard, selected && styles.skillCardActive]}
-                      >
-                        <Text
-                          style={[styles.skillCardText, selected && styles.skillCardTextActive]}
-                        >
-                          {skill.name}
-                        </Text>
-                        <Text style={[styles.skillCardSub, selected && styles.skillCardTextActive]}>
-                          {ABILITY_LABELS[skill.ability]}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                  {groupedSkillOptions.classSkills.map(renderSkillCard)}
                 </View>
               </>
             )}
@@ -2253,26 +2640,10 @@ export default function NewCharacterScreen() {
               {groupedSkillOptions.classSkills.length > 0 ? "Other Skills" : "Skills"}
             </Text>
             <View style={styles.skillGrid}>
-              {groupedSkillOptions.otherSkills.map((skill) => {
-                const selected = selectedSkillIds.has(skill.id);
-                return (
-                  <Pressable
-                    key={skill.id}
-                    onPress={() => toggleSkillSelection(skill.id)}
-                    style={[styles.skillCard, selected && styles.skillCardActive]}
-                  >
-                    <Text style={[styles.skillCardText, selected && styles.skillCardTextActive]}>
-                      {skill.name}
-                    </Text>
-                    <Text style={[styles.skillCardSub, selected && styles.skillCardTextActive]}>
-                      {ABILITY_LABELS[skill.ability]}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+              {groupedSkillOptions.otherSkills.map(renderSkillCard)}
             </View>
             <Text style={styles.hint}>
-              {selectedSkillIds.size} / {skillChoiceSpec.count} selected.
+              {pickedSkillCount} / {totalSkillPicks} selected.
             </Text>
           </View>
         )}
@@ -2335,7 +2706,7 @@ export default function NewCharacterScreen() {
             {spellCatalogResults.slice(0, spellResultLimit).map((spell) => {
               const selected = selectedSpellIds.has(spell.id);
               const expanded = expandedSpellIds.has(spell.id);
-              const icon = iconsEnabled ? getSpellSchoolIcon(iconStyle, spell.school) : undefined;
+              const icon = iconsEnabled ? getSpellSchoolIcon(spell.school) : undefined;
               return (
                 <Pressable
                   key={spell.id}
@@ -2396,10 +2767,10 @@ export default function NewCharacterScreen() {
                 : ""}
               {selectedSpellIds.size > 0 ? ` · ${selectedSpellIds.size} spells` : ""}
             </Text>
-            {selectedSkillIds.size > 0 && (
+            {selectedSkillIds.size + raceSkillIds.size > 0 && (
               <Text style={styles.reviewSub}>
                 Proficient:{" "}
-                {Array.from(selectedSkillIds)
+                {Array.from(new Set([...selectedSkillIds, ...raceSkillIds]))
                   .map((id) => catalog.skills.find((s) => s.id === id)?.name ?? id)
                   .join(", ")}
               </Text>
@@ -2506,6 +2877,31 @@ function ChoiceRow({
       <Text style={styles.choiceRowSub}>{sublabel}</Text>
     </Pressable>
   );
+}
+
+/** Where a library entry came from, when it was made under a different ruleset than Homebrew. */
+function libraryRulesetNote(rulesetId: string): string {
+  if (rulesetId === HOMEBREW_RULESET) return "";
+  return ` · made for ${RULESETS[rulesetId]?.label ?? rulesetId}`;
+}
+
+function describeLibraryRace(row: HomebrewRaceRow): string {
+  const bonuses = Object.entries(row.abilityBonuses)
+    .filter(([, v]) => !!v)
+    .map(([key, v]) => `${(v ?? 0) >= 0 ? "+" : ""}${v} ${ABILITY_LABELS[key as AbilityScoreKey]}`)
+    .join(", ");
+  const parts = [`${row.size}, ${row.speed} ft`];
+  if (bonuses) parts.push(bonuses);
+  if (row.traits.length > 0) parts.push(`${row.traits.length} trait${row.traits.length === 1 ? "" : "s"}`);
+  return parts.join(" · ") + libraryRulesetNote(row.ruleset);
+}
+
+function describeLibraryClass(row: HomebrewClassRow): string {
+  const parts = [`d${row.hitDie} hit die`];
+  if (row.savingThrows.length > 0)
+    parts.push(`Saves: ${row.savingThrows.map((a) => ABILITY_LABELS[a]).join(", ")}`);
+  if (row.traits.length > 0) parts.push(`${row.traits.length} trait${row.traits.length === 1 ? "" : "s"}`);
+  return parts.join(" · ") + libraryRulesetNote(row.ruleset);
 }
 
 function SummaryStat({ label, value }: { label: string; value: string }) {
@@ -2885,6 +3281,7 @@ function createStyles(theme: Theme) {
       fontFamily: theme.displayFontFamily,
     },
     customBuilderSection: { marginTop: 16 },
+    libraryButton: { alignItems: "flex-start", marginTop: 4, marginBottom: 14 },
     customBuilderLabel: {
       color: theme.colors.textMuted,
       fontSize: 12,

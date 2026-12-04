@@ -6,6 +6,7 @@ import { useTheme } from "../../theme/ThemeContext";
 import { createDmStyles } from "../dmStyles";
 import { getRulesetCatalog } from "../../data/rulesets";
 import { createHomebrewSpell, updateHomebrewSpell, type HomebrewSpellInput } from "../../features/spells/spellRepo";
+import { IconPicker } from "../IconPicker";
 
 export type HomebrewSpellRow = { id: number } & HomebrewSpellInput;
 
@@ -39,6 +40,7 @@ export function HomebrewSpellModal({
   const [ritual, setRitual] = useState(initial?.ritual ?? false);
   const [classes, setClasses] = useState<string[]>(initial?.classes ?? []);
   const [description, setDescription] = useState(initial?.description ?? "");
+  const [icon, setIcon] = useState(initial?.icon ?? "");
 
   const canSave = name.trim().length > 0;
 
@@ -60,6 +62,7 @@ export function HomebrewSpellModal({
       ritual,
       classes,
       description: description.trim(),
+      icon,
     };
     if (initial) await updateHomebrewSpell(initial.id, input);
     else await createHomebrewSpell(input);
@@ -167,6 +170,9 @@ export function HomebrewSpellModal({
                 placeholderTextColor={theme.colors.textMuted}
                 multiline
               />
+
+              <Text style={styles.hint}>Icon (optional, replaces the school icon)</Text>
+              <IconPicker value={icon} onChange={setIcon} />
             </KeyboardAwareScrollView>
 
             <View style={[styles.row, { marginTop: 12 }]}>

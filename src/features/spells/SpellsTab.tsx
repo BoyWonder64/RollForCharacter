@@ -11,6 +11,7 @@ import {
   removeCharacterSpell,
   setSpellSlot,
   togglePrepared,
+  type CustomSpellExtras,
 } from "./spellRepo";
 import { SpellSlotsModal } from "./SpellSlotsModal";
 import { ManageSpellsModal } from "./ManageSpellsModal";
@@ -37,7 +38,7 @@ import { useTheme } from "../../theme/ThemeContext";
 import type { Theme } from "../../theme/colors";
 import type { Character } from "../../types/models";
 import { useIconSettings } from "../../features/icons/IconSettingsContext";
-import { getSpellSchoolIcon } from "../../features/icons/iconAssets";
+import { getCampaignItemIcon, getSpellSchoolIcon, type CampaignItemIconId } from "../../features/icons/iconAssets";
 import { withAlpha } from "../../theme/alpha";
 
 type SpellRow = Awaited<ReturnType<typeof listSpellsForCharacter>>[number];
@@ -55,7 +56,7 @@ export function SpellsTab({
   const characterId = character.id;
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   const [spellRows, setSpellRows] = useState<SpellRow[]>([]);
   const [slots, setSlots] = useState<SlotRow[]>([]);
 
@@ -86,8 +87,8 @@ export function SpellsTab({
     refresh();
   }
 
-  async function handleAddCustomSpell(name: string, level: number) {
-    await addSpellToCharacter(characterId, name, level);
+  async function handleAddCustomSpell(name: string, level: number, extras: CustomSpellExtras) {
+    await addSpellToCharacter(characterId, name, level, extras);
     refresh();
   }
 
@@ -283,7 +284,12 @@ export function SpellsTab({
         </View>
       ) : (
         spellRows.map((spell) => {
-          const icon = iconsEnabled ? getSpellSchoolIcon(iconStyle, spell.school) : undefined;
+          // A custom/homebrew spell's chosen icon replaces the school icon.
+          const icon = !iconsEnabled
+            ? undefined
+            : spell.icon
+              ? getCampaignItemIcon(spell.icon as CampaignItemIconId)
+              : getSpellSchoolIcon(spell.school);
           const rollType = getSpellRollType(spell.description);
           const saveAbility = getSpellSaveAbility(spell.description);
           const isConcentratingOnThis = isConcentratingOn(character, spell.characterSpellId);

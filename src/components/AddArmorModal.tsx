@@ -70,8 +70,8 @@ function AddArmorModalForm({
 }: Omit<AddArmorModalProps, "visible">) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { iconsEnabled, iconStyle } = useIconSettings();
-  const shieldIcon = iconsEnabled ? getCampaignItemIcon(iconStyle, "shield") : undefined;
+  const { iconsEnabled } = useIconSettings();
+  const shieldIcon = iconsEnabled ? getCampaignItemIcon("shield") : undefined;
   const [mode, setMode] = useState<"catalog" | "custom">("catalog");
   const [categoryFilter, setCategoryFilter] = useState<"All" | ArmorCategory>("All");
 

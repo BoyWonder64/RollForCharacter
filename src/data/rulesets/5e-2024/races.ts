@@ -108,6 +108,41 @@ export const RACES_5E_2024: RaceDefinition[] = [
     speed: 30,
     size: "Medium",
     abilityBonuses: {},
+    // Elven Lineage.
+    lineageChoice: {
+      label: "Elven Lineage",
+      options: [
+        {
+          id: "drow",
+          name: "Drow",
+          spells: [
+            { slug: "dancing-lights", name: "Dancing Lights", level: 0, atCharacterLevel: 1 },
+            { slug: "faerie-fire", name: "Faerie Fire", level: 1, atCharacterLevel: 3 },
+            { slug: "darkness", name: "Darkness", level: 2, atCharacterLevel: 5 },
+          ],
+        },
+        {
+          id: "high-elf",
+          name: "High Elf",
+          spells: [
+            { slug: "prestidigitation", name: "Prestidigitation", level: 0, atCharacterLevel: 1 },
+            { slug: "detect-magic", name: "Detect Magic", level: 1, atCharacterLevel: 3 },
+            { slug: "misty-step", name: "Misty Step", level: 2, atCharacterLevel: 5 },
+          ],
+        },
+        {
+          id: "wood-elf",
+          name: "Wood Elf",
+          spells: [
+            { slug: "druidcraft", name: "Druidcraft", level: 0, atCharacterLevel: 1 },
+            { slug: "longstrider", name: "Longstrider", level: 1, atCharacterLevel: 3 },
+            { slug: "pass-without-trace", name: "Pass without Trace", level: 2, atCharacterLevel: 5 },
+          ],
+        },
+      ],
+    },
+    // Keen Senses.
+    skillChoice: { count: 1, options: ["insight", "perception", "survival"] },
     summary:
       "Darkvision, a chosen magical lineage (Drow, High, or Wood), fey ancestry against being charmed, a bonus skill from Keen Senses, and trance instead of sleep.",
     traits: [
@@ -138,6 +173,28 @@ export const RACES_5E_2024: RaceDefinition[] = [
     speed: 30,
     size: "Small",
     abilityBonuses: {},
+    // Gnomish Lineage.
+    lineageChoice: {
+      label: "Gnomish Lineage",
+      options: [
+        {
+          id: "forest-gnome",
+          name: "Forest Gnome",
+          spells: [
+            { slug: "minor-illusion", name: "Minor Illusion", level: 0, atCharacterLevel: 1 },
+            { slug: "speak-with-animals", name: "Speak with Animals", level: 1, atCharacterLevel: 1 },
+          ],
+        },
+        {
+          id: "rock-gnome",
+          name: "Rock Gnome",
+          spells: [
+            { slug: "mending", name: "Mending", level: 0, atCharacterLevel: 1 },
+            { slug: "prestidigitation", name: "Prestidigitation", level: 0, atCharacterLevel: 1 },
+          ],
+        },
+      ],
+    },
     summary:
       "Darkvision, advantage on Intelligence, Wisdom, and Charisma saving throws, and a chosen magical lineage (Forest or Rock).",
     traits: [
@@ -216,6 +273,8 @@ export const RACES_5E_2024: RaceDefinition[] = [
     size: "Medium",
     sizeOptions: ["Medium", "Small"],
     abilityBonuses: {},
+    // Skillful.
+    skillChoice: { count: 1 },
     summary:
       "Choose Medium or Small size. Gains Heroic Inspiration after every long rest, a bonus skill proficiency, and a free Origin feat.",
     traits: [
@@ -269,6 +328,40 @@ export const RACES_5E_2024: RaceDefinition[] = [
     size: "Medium",
     sizeOptions: ["Medium", "Small"],
     abilityBonuses: {},
+    // Otherworldly Presence.
+    spells: [{ slug: "thaumaturgy", name: "Thaumaturgy", level: 0, atCharacterLevel: 1 }],
+    // Fiendish Legacy.
+    lineageChoice: {
+      label: "Fiendish Legacy",
+      options: [
+        {
+          id: "abyssal",
+          name: "Abyssal",
+          spells: [
+            { slug: "poison-spray", name: "Poison Spray", level: 0, atCharacterLevel: 1 },
+            { slug: "hold-person", name: "Hold Person", level: 2, atCharacterLevel: 5 },
+          ],
+        },
+        {
+          id: "chthonic",
+          name: "Chthonic",
+          spells: [
+            { slug: "chill-touch", name: "Chill Touch", level: 0, atCharacterLevel: 1 },
+            { slug: "false-life", name: "False Life", level: 1, atCharacterLevel: 3 },
+            { slug: "ray-of-enfeeblement", name: "Ray of Enfeeblement", level: 2, atCharacterLevel: 5 },
+          ],
+        },
+        {
+          id: "infernal",
+          name: "Infernal",
+          spells: [
+            { slug: "fire-bolt", name: "Fire Bolt", level: 0, atCharacterLevel: 1 },
+            { slug: "hellish-rebuke", name: "Hellish Rebuke", level: 1, atCharacterLevel: 3 },
+            { slug: "darkness", name: "Darkness", level: 2, atCharacterLevel: 5 },
+          ],
+        },
+      ],
+    },
     summary:
       "Choose Medium or Small size. Darkvision, a chosen fiendish legacy (Abyssal, Chthonic, or Infernal), and the Thaumaturgy cantrip from Otherworldly Presence.",
     traits: [

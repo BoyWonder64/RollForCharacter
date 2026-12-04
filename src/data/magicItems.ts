@@ -1,7 +1,7 @@
 // Magic item catalog: 5e SRD 5.1 (2014) + SRD 5.2 (2024), both CC BY 4.0,
 // Wizards of the Coast. Sourced via the open5e v2 API (document=srd-2014 /
 // document=srd-2024 -- note this endpoint filters on `document`, not
-// `document__key` like /v2/creatures/ -- see docs/DND_CONTENT_SOURCES.md).
+// `document__key` like /v2/creatures/ -- see docs/RULES_CONTENT_SOURCES.md).
 // Pulled by curl, not WebFetch, to preserve exact rules text.
 export type MagicItemSeed = {
   slug: string;

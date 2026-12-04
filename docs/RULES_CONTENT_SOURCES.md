@@ -1,4 +1,4 @@
-# D&D content sources — what's available to add
+# Rules content sources — what's available to add
 
 Research snapshot: 2026-10-27. Numbers below were pulled live from the
 `open5e` v2 API (`https://api.open5e.com/v2/`), not from training data or
@@ -7,7 +7,7 @@ before trusting a number past its shelf life.
 
 ## Scope policy (binding — read this before adding any new content source)
 
-**This app ships official Wizards of the Coast D&D content only** —
+**This app ships official Wizards of the Coast SRD content only** —
 currently the 5.1 (2014) and 5.2 (2024) System Reference Documents, both
 CC BY 4.0. **Third-party publishers are out of scope by default**:
 Kobold Press (Tome of Heroes, Black Flag SRD / Tales of the Valiant, Tome
@@ -78,13 +78,13 @@ staying inside the WotC-SRD-only scope policy above.
   vs. AC, how advantage works, level-progression structure). U.S. copyright
   doesn't cover rules/mechanics, only their specific written expression.
 - Rules re-written in this app's own words rather than copied verbatim.
-- Generic fantasy tropes not unique to D&D (orcs, goblins, elves, dwarves,
+- Generic fantasy tropes not unique to any one game (orcs, goblins, elves, dwarves,
   basic swords/potions) — stock mythological/public-domain elements, though
   a specific art depiction of one could still be protected.
 
 **The CC-BY-4.0 SRD content** (5.1 and 5.2/5.2.1) is explicitly licensed for
 reuse, verbatim text included, as long as the attribution terms are
-followed — see the Settings → Legal & Licenses screen's "D&D Content Sources" section for the
+followed — see the Settings → Legal & Licenses screen's "Rules Content Sources" section for the
 exact required notices, sourced verbatim from each SRD's own Legal
 Information page.
 
@@ -96,7 +96,7 @@ status:**
 - Product Identity / trademarks: "Dungeons & Dragons," "D&D," "Wizards of
   the Coast," proprietary monsters (Beholder, Mind Flayer/Illithid,
   Carrion Crawler, Displacer Beast, Yuan-ti, etc.), and proprietary
-  lore/settings (Forgotten Realms, Ravenloft, Waterdeep, named NPCs like
+  lore/settings (Forgotten Realms, Waterdeep, named NPCs like
   Elminster or Drizzt). Note this is mostly moot for this app already —
   the SRD itself omits almost all of these by design, so the monster/race
   catalogs pulled from `srd-2014`/`srd-2024` don't contain them in the
@@ -130,7 +130,7 @@ request), and all four have ready-to-use data sources below.
 
 `https://api.open5e.com/v2/documents/` lists every source it indexes. Each
 has its own license, which determines how it can be shipped in a
-commercial app (this one has ads + IAP, so "personal use only" content is
+commercial app (this one has IAP, so "personal use only" content is
 off the table — everything below is cleared for commercial use).
 
 | Key | Document | Publisher | License |
@@ -359,7 +359,7 @@ The original plan (before the scope policy above existed) called for an
 Publishing) and the Black Flag SRD (Kobold Press), on the reasoning that
 both are CC BY 4.0 licensed and therefore legally cleared. That reasoning
 was correct on the licensing question and wrong on the actual ask — the
-user wanted official D&D content, not legally-clearable third-party
+user wanted official SRD content, not legally-clearable third-party
 content, and said so directly once it shipped: *"we dont want external
 projects without permission we just want official dnd classes."*
 

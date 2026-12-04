@@ -14,6 +14,7 @@ function makeCharacter(overrides: Partial<Character> = {}): Character {
     name: "Test",
     ruleset: "5e",
     race: "Human",
+    raceLineage: "",
     className: "Fighter",
     subclass: "",
     background: "",

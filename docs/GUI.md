@@ -17,7 +17,7 @@ All 12 themes (11 built-in + Custom) have a kit. A theme without one would keep 
 | Shadow (thief, grey) | 5 pink-silver | 09 grey | black   |
 | Dark Magic (purple palette and art) | 13 purple | 12 violet | black |
 | Western    | 11 copper          | 17 brown-grey   | black       |
-| Galaxy (Star Wars gold) | 1 amber | 01 yellow | black       |
+| Galaxy (space-opera gold) | 1 amber | 01 yellow | black       |
 | Water (all blue) | 14 sky blue | 08 blue        | black       |
 | Custom     | user's pick (1-16) | user's pick (1-18)| black     |
 
@@ -162,7 +162,7 @@ black outlines stay black):
 13. **Themes are per character** (see above): never read the device default
     directly for look-and-feel; use `useTheme()`. Settings pickers edit the
     active character.
-14. **Developer-only UI** (Account / cloud sync, diagnostics, dice override)
+14. **Developer-only UI** (diagnostics, dice override)
     lives under Settings -> Advanced and shows only with Developer mode on.
 15. Frames never change layout on non-pixel themes: borders, padding and fills
     stay as they were.

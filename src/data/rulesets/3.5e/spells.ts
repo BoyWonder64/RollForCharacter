@@ -1,7 +1,7 @@
 import type { SpellDefinition } from "../types";
 
 // 3.5e SRD spell catalog -- sourced from d20srd.org (the Hypertext d20 SRD,
-// v3.5 D&D System Reference Document, Open Game Content under the OGL v1.0a).
+// v3.5 System Reference Document, Open Game Content under the OGL v1.0a).
 // See the LEGAL.md note in this directory for full sourcing/licensing detail.
 //
 // concentration/ritual are 5e-shaped mechanics with no real 3.5e equivalent

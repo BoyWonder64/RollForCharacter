@@ -421,9 +421,14 @@ export function effectiveArmorProficiencies(
 
 export function effectiveWeaponProficiencies(
   classDef: Pick<ClassDefinition, "weaponProficiencies">,
-  subclass?: Pick<Subclass, "bonusWeaponProficiencies">
+  subclass?: Pick<Subclass, "bonusWeaponProficiencies">,
+  race?: Pick<RaceDefinition, "weaponProficiencies"> | null
 ): string[] {
-  return [...(classDef.weaponProficiencies ?? []), ...(subclass?.bonusWeaponProficiencies ?? [])];
+  return [
+    ...(classDef.weaponProficiencies ?? []),
+    ...(subclass?.bonusWeaponProficiencies ?? []),
+    ...(race?.weaponProficiencies ?? []),
+  ];
 }
 
 /** `effectiveArmorProficiencies`/`effectiveWeaponProficiencies` for an existing character's current class + chosen subclass. */
@@ -437,7 +442,11 @@ export function effectiveArmorProficienciesForCharacter(character: Character): s
 }
 
 export function effectiveWeaponProficienciesForCharacter(character: Character): string[] {
-  return effectiveWeaponProficiencies(getClassDefinitionForCharacter(character), getSubclassForCharacter(character));
+  return effectiveWeaponProficiencies(
+    getClassDefinitionForCharacter(character),
+    getSubclassForCharacter(character),
+    getRaceDefinitionForCharacter(character)
+  );
 }
 
 /** See `parseCustomRaceTraits` -- same JSON-array-of-{name,description} encoding, for a custom class's hand-entered traits. */
@@ -584,6 +593,7 @@ export function serializeSkillProficiencies(skillIds: string[]): string {
 export function isSkillProficient(character: Character, skillId: string, feats: CharacterFeat[] = []): boolean {
   return (
     parseSkillProficiencies(character).includes(skillId) ||
+    (getRaceDefinitionForCharacter(character).skillProficiencies ?? []).includes(skillId) ||
     aggregateFeatEffects(feats).skillProficiencyIds.includes(skillId)
   );
 }

@@ -323,8 +323,9 @@ You learn two additional spells from any class at 14th level and again at 18th l
       {
         id: "cleric-divine-intervention",
         name: "Divine Intervention",
-        // A successful intervention locks the feature for 7 days; this tracker only models the once-per-rest use, so long-rest recharge is approximate.
         usesByLevel: { 10: 1 },
+        // "If your deity intervenes, you can't use this feature again for 7 days." Counted as 7 long rests.
+        successLockoutLongRests: 7,
       },
       {
         id: "cleric-channel-divinity",
@@ -1664,6 +1665,8 @@ In addition, when you make a running jump, the distance you cover increases by a
         name: "Sorcery Points",
         usesByLevel: pointsEqualToLevel(2, 20),
         isPointPool: true,
+        // Sorcerous Restoration (20th level): regain 4 spent sorcery points on a short rest.
+        shortRestRegainFromLevel: { level: 20, amount: 4 },
       },
     ],
     features: [
@@ -2187,6 +2190,19 @@ At higher levels, you gain more warlock spells of your choice that can be cast i
             id: "warlock-hurl-through-hell",
             name: "Hurl Through Hell",
             usesByLevel: { 14: 1 },
+          },
+          {
+            id: "warlock-fiendish-resilience",
+            name: "Fiendish Resilience",
+            usesByLevel: { 10: 1 },
+            // Pick a damage type on each short or long rest; magical or silver weapons ignore it.
+            restChoice: {
+              label: "Resistant to",
+              options: [
+                "Acid", "Bludgeoning", "Cold", "Fire", "Force", "Lightning", "Necrotic",
+                "Piercing", "Poison", "Psychic", "Radiant", "Slashing", "Thunder",
+              ],
+            },
           },
         ],
         features: [

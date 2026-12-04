@@ -3,8 +3,9 @@ import { db } from "../../db/client";
 import { characters } from "../../db/schema";
 
 /**
- * Bumps `characters.updatedAt` with no other change -- the cloud sync
- * engine's dirty clock. Only characterRepo.ts's `updateCharacter`
+ * Bumps `characters.updatedAt` with no other change, so "last changed" is
+ * right after a child-table edit. (Named for the cloud sync it once fed,
+ * removed 2026-11-13.) Only characterRepo.ts's `updateCharacter`
  * chokepoint stamps `updatedAt` otherwise, so every child-table repo
  * (weapons, armor, gear, feats, resources, campaign notes, spells,
  * equipment, magic items) calls this from its own write paths. Kept in its

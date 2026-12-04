@@ -36,7 +36,7 @@ export function CampaignItemModal({ visible, onClose, onConfirm }: CampaignItemM
 function CampaignItemModalForm({ onClose, onConfirm }: Omit<CampaignItemModalProps, "visible">) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [icon, setIcon] = useState<CampaignItemIconId>(CAMPAIGN_ITEM_ICON_IDS[0]);
@@ -56,7 +56,7 @@ function CampaignItemModalForm({ onClose, onConfirm }: Omit<CampaignItemModalPro
         <View style={styles.iconGrid}>
           {CAMPAIGN_ITEM_ICON_IDS.map((id) => {
             const active = icon === id;
-            const iconSource = iconsEnabled ? getCampaignItemIcon(iconStyle, id) : undefined;
+            const iconSource = iconsEnabled ? getCampaignItemIcon(id) : undefined;
             return (
               <Pressable
                 key={id}

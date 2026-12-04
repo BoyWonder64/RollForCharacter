@@ -31,12 +31,12 @@ export function DeathSaveTracker({
 }) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   const [lastOutcome, setLastOutcome] = useState<DeathSaveOutcome | null>(null);
 
   // Reusing the Necromancy spell-school icon as a skull -- there's no
   // dedicated skull asset yet.
-  const skullIcon = iconsEnabled ? getSpellSchoolIcon(iconStyle, "necromancy") : undefined;
+  const skullIcon = iconsEnabled ? getSpellSchoolIcon("necromancy") : undefined;
 
   const resolved = successes >= successesNeeded || failures >= failuresNeeded;
   const dead = failures >= failuresNeeded;

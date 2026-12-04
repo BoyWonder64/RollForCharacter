@@ -23,7 +23,7 @@ import {
 } from "../characters/characterCalculations";
 import { createCharacterFromOnboarding, levelUp } from "../characters/characterRepo";
 import { persistPortrait } from "../characters/portraitStorage";
-import { buildCharacterDocument, createCharacterFromDocument } from "../sync/characterDocument";
+import { buildCharacterDocument, createCharacterFromDocument } from "../characters/characterDocument";
 import { setSpellSlot } from "../spells/spellRepo";
 
 /**

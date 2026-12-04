@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "RollForCharacter",
-    "slug": "RollForCharacter",
-    "scheme": "rollforcharacter",
+    "name": "CharacterKeeper",
+    "slug": "CharacterKeeper",
+    "scheme": "characterkeeper",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -11,6 +11,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.characterkeeper.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -31,8 +32,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Let RollForCharacter use your photo library to set a character's profile picture.",
-          "cameraPermission": "Let RollForCharacter use your camera to take a character's profile picture.",
+          "photosPermission": "Let CharacterKeeper use your photo library to set a character's profile picture.",
+          "cameraPermission": "Let CharacterKeeper use your camera to take a character's profile picture.",
           "microphonePermission": false
         }
       ],
@@ -43,7 +44,8 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-web-browser"
+      "expo-iap",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true

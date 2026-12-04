@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "../../components/AppText";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { listSpellCatalog } from "./spellRepo";
+import { listSpellCatalog, type CustomSpellExtras } from "./spellRepo";
+import { IconPicker } from "../../components/IconPicker";
 import { SpellDetailModal, type SpellDetailData } from "./SpellDetailModal";
 import { useTheme } from "../../theme/ThemeContext";
 import type { Theme } from "../../theme/colors";
@@ -18,7 +19,7 @@ type ManageSpellsModalProps = {
   matchedClass: ClassDefinition | undefined;
   onClose: () => void;
   onAddFromCatalog: (spellId: number) => void;
-  onAddCustom: (name: string, level: number) => void;
+  onAddCustom: (name: string, level: number, extras: CustomSpellExtras) => void;
   onRemove: (characterSpellId: number, name: string) => void;
 };
 
@@ -40,6 +41,8 @@ export function ManageSpellsModal({
   const [results, setResults] = useState<CatalogSpell[]>([]);
   const [customName, setCustomName] = useState("");
   const [customLevel, setCustomLevel] = useState("0");
+  const [customDescription, setCustomDescription] = useState("");
+  const [customIcon, setCustomIcon] = useState("");
   const [detailSpell, setDetailSpell] = useState<SpellDetailData | null>(null);
 
   useEffect(() => {
@@ -57,9 +60,11 @@ export function ManageSpellsModal({
     const name = customName.trim();
     if (!name) return;
     const level = Math.max(0, Math.min(9, parseInt(customLevel, 10) || 0));
-    onAddCustom(name, level);
+    onAddCustom(name, level, { description: customDescription, icon: customIcon });
     setCustomName("");
     setCustomLevel("0");
+    setCustomDescription("");
+    setCustomIcon("");
   }
 
   return (
@@ -178,6 +183,16 @@ export function ManageSpellsModal({
                   <Text style={styles.addButtonText}>Add</Text>
                 </Pressable>
               </View>
+              <TextInput
+                style={[styles.input, styles.customDescription]}
+                placeholder="What it does (optional)"
+                placeholderTextColor={theme.colors.textMuted}
+                value={customDescription}
+                onChangeText={setCustomDescription}
+                multiline
+              />
+              <Text style={[styles.sectionLabel, styles.sectionLabelSpaced]}>Icon (optional)</Text>
+              <IconPicker value={customIcon} onChange={setCustomIcon} />
             </KeyboardAwareScrollView>
 
             <Pressable style={styles.closeButton} onPress={onClose}>
@@ -234,6 +249,7 @@ function createStyles(theme: Theme) {
       marginBottom: 6,
     },
     sectionLabelSpaced: { marginTop: 16 },
+    customDescription: { marginTop: 8, minHeight: 60, textAlignVertical: "top" },
     empty: { color: theme.colors.textMuted, fontFamily: theme.displayFontFamily, fontSize: 13 },
     knownRow: {
       flexDirection: "row",

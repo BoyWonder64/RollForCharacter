@@ -187,6 +187,11 @@ export async function toggleDmCreatureCondition(id: number, conditionId: string)
 }
 
 /** Sets how many times a limited ability (recharge / per-day / rest) has been used. */
+/** Long rest / new day: every per-day ability, recharge and spell slot is ready again. */
+export async function resetDmCreatureAbilityUses(id: number): Promise<void> {
+  await db.update(dmCreatures).set({ usedAbilities: "" }).where(eq(dmCreatures.id, id));
+}
+
 export async function setDmCreatureAbilityUses(
   id: number,
   abilityName: string,

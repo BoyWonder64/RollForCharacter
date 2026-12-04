@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { SectionHeading } from "./PixelFrame";
+import { PixelFrameOverlay, SectionHeading } from "./PixelFrame";
 import { Pressable, ScrollView, View } from "react-native";
 import { Text, TextInput } from "./AppText";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -40,7 +40,7 @@ const ADVANTAGE_OPTIONS: AdvantageMode[] = ["disadvantage", "normal", "advantage
 // Party-member chips get a bit more breathing room than the default chip,
 // since they're the first and most frequently tapped control here.
 const partyChip = { paddingHorizontal: 12, paddingVertical: 8 };
-const resultRow = { paddingVertical: 10, paddingHorizontal: 10, borderWidth: 1, borderRadius: 10, marginTop: 6 };
+const resultRow = { paddingVertical: 10, paddingHorizontal: 10, borderRadius: 10, marginTop: 6 };
 
 type PartyResult = {
   characterId: number;
@@ -178,9 +178,13 @@ export function DmPartyRoller({
       </View>
 
       {characters.length === 0 ? (
-        <Text style={styles.hint}>Create a character first to roll for the party.</Text>
+<View style={styles.emptyBox}>
+          <PixelFrameOverlay />
+          <Text style={styles.hint}>Create a character first to roll for the party.</Text>
+        </View>
       ) : (
         <View style={styles.card}>
+          <PixelFrameOverlay />
           <View style={[styles.headerRow, { marginBottom: 6 }]}>
             <Text style={styles.subTitle}>Party</Text>
             <Text style={styles.hint}>
@@ -348,9 +352,11 @@ export function DmPartyRoller({
                       {
                         backgroundColor: withAlpha(theme.colors.surfaceAlt, theme.boxAlpha),
                         borderColor: theme.colors.border,
+                        borderWidth: theme.pixel ? 0 : 1,
                       },
                     ]}
                   >
+                    <PixelFrameOverlay scale={0.75} />
                     <Text style={[styles.resultTotal, { width: 48, textAlign: "center" }]}>
                       {r.total ?? "—"}
                     </Text>

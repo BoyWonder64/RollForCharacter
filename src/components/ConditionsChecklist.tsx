@@ -31,7 +31,7 @@ export function ConditionsChecklist({
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const active = parseConditions(character);
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   const [pickerOpen, setPickerOpen] = useState(false);
   const activeConditions = CONDITIONS.filter((condition) => active.includes(condition.id));
 
@@ -50,7 +50,7 @@ export function ConditionsChecklist({
       <View style={styles.conditionsRow}>
         <View style={styles.chipRow}>
           {activeConditions.map((condition) => {
-            const icon = iconsEnabled ? getConditionIcon(iconStyle, condition.id) : undefined;
+            const icon = iconsEnabled ? getConditionIcon(condition.id) : undefined;
             return (
               <Pressable
                 key={condition.id}
@@ -115,7 +115,7 @@ export function ConditionsChecklist({
             <ScrollView style={styles.list}>
               {CONDITIONS.map((condition) => {
                 const isActive = active.includes(condition.id);
-                const icon = iconsEnabled ? getConditionIcon(iconStyle, condition.id) : undefined;
+                const icon = iconsEnabled ? getConditionIcon(condition.id) : undefined;
                 return (
                   <Pressable
                     key={condition.id}

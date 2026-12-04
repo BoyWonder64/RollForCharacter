@@ -15,7 +15,7 @@
  *             | "!" [cmp n]          explode (default: on the max face)
  *   cmp      := "<=" | ">=" | "<" | ">" | "="  (default "=")
  *
- * D&D examples: 2d20kh1 (advantage), 2d20kl1 (disadvantage), 4d6dl1 or 4d6kh3
+ * Examples: 2d20kh1 (advantage), 2d20kl1 (disadvantage), 4d6dl1 or 4d6kh3
  * (ability scores), 2d6r<=2 / 2d6ro<=2 (Great Weapon Fighting), 1d6min2.
  *
  * Takes the die roller as a parameter so diceEngine's override modes (nat20,

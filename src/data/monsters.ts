@@ -1,5 +1,5 @@
 // Auto-generated from the open5e v2 API (document keys srd-2014 + srd-2024,
-// both CC BY 4.0, Wizards of the Coast) -- see docs/DND_CONTENT_SOURCES.md.
+// both CC BY 4.0, Wizards of the Coast) -- see docs/RULES_CONTENT_SOURCES.md.
 // Do not hand-edit; regenerate via the sourcing script if this needs updating.
 
 export type MonsterTraitEntry = { name: string; description: string };

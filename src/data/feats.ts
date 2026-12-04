@@ -33,7 +33,7 @@ export type FeatDefinition = {
 // 17 feats from the 2024 SRD 5.2 (Wizards of the Coast, CC BY 4.0).
 // Sourced via the open5e v2 API (/v2/feats/?document__key=srd-2024),
 // curled raw (never WebFetch, to avoid paraphrasing exact rules text) --
-// see docs/DND_CONTENT_SOURCES.md. WotC content only, deliberately --
+// see docs/RULES_CONTENT_SOURCES.md. WotC content only, deliberately --
 // third-party feats (Level Up A5E) were pulled in an earlier pass and then
 // removed at the user's request.
 export const FEATS: FeatDefinition[] = [

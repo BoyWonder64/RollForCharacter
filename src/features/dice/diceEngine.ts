@@ -116,8 +116,17 @@ function createSeededRandom(seed: number): () => number {
   };
 }
 
+/**
+ * Whether dice can be forced at all. Only development builds (`expo start`,
+ * a dev client, Jest) allow it; in a release build the Settings control is
+ * hidden and `setDiceOverride` does nothing, so players can't rig rolls.
+ * Set this to `false` to switch the feature off everywhere.
+ */
+export const DICE_OVERRIDE_AVAILABLE: boolean = __DEV__;
+
 /** Sets the override. Calling with "seeded" restarts the sequence from `seed`. */
 export function setDiceOverride(mode: DiceOverrideMode, seed = 1): void {
+  if (!DICE_OVERRIDE_AVAILABLE && mode !== "random") return;
   overrideMode = mode;
   seededRandom = mode === "seeded" ? createSeededRandom(seed) : null;
 }

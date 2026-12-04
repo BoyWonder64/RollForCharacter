@@ -22,9 +22,8 @@ import { DmModeProvider } from "../features/settings/DmModeContext";
 import { DeveloperModeProvider } from "../features/settings/DeveloperModeContext";
 import { RollHistoryProvider } from "../features/settings/RollHistoryContext";
 import { SoundSettingsProvider } from "../features/settings/SoundSettingsContext";
-import { PartyModeProvider } from "../features/settings/PartyModeContext";
 import { IconSettingsProvider } from "../features/icons/IconSettingsContext";
-import { AuthProvider } from "../features/auth/AuthContext";
+import { SupporterProvider } from "../features/supporter/SupporterContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -89,27 +88,27 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
         <SafeAreaProvider>
+          {/* Developer mode sits above Supporter (its test switch); Supporter sits
+              above ThemeProvider because paid themes depend on the purchase. */}
+          <DeveloperModeProvider>
+          <SupporterProvider>
           <ThemeProvider>
             <FontScaleProvider>
             <KeepAwakeProvider>
-              <DeveloperModeProvider>
                 <DmModeProvider>
                   <RollHistoryProvider>
                     <SoundSettingsProvider>
                       <IconSettingsProvider>
-                        <PartyModeProvider>
-                          <AuthProvider>
-                            <ThemedRoot />
-                          </AuthProvider>
-                        </PartyModeProvider>
+                        <ThemedRoot />
                       </IconSettingsProvider>
                     </SoundSettingsProvider>
                   </RollHistoryProvider>
                 </DmModeProvider>
-              </DeveloperModeProvider>
             </KeepAwakeProvider>
             </FontScaleProvider>
           </ThemeProvider>
+          </SupporterProvider>
+          </DeveloperModeProvider>
         </SafeAreaProvider>
       </KeyboardProvider>
     </GestureHandlerRootView>

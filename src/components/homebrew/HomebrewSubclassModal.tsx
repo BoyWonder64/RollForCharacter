@@ -1,12 +1,13 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { Text, TextInput } from "../AppText";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useTheme } from "../../theme/ThemeContext";
 import { createDmStyles } from "../dmStyles";
-import { getRulesetCatalog } from "../../data/rulesets";
+import { getRulesetCatalog, isHomebrewRuleset } from "../../data/rulesets";
 import {
   createHomebrewSubclass,
+  listHomebrewClasses,
   updateHomebrewSubclass,
   type HomebrewSubclassInput,
 } from "../../features/characters/homebrewRepo";
@@ -29,7 +30,23 @@ export function HomebrewSubclassModal({
 }) {
   const theme = useTheme();
   const styles = useMemo(() => createDmStyles(theme), [theme]);
-  const classOptions = useMemo(() => getRulesetCatalog(ruleset).classes, [ruleset]);
+  // Built-in classes plus homebrew-library classes (by their numeric id). The
+  // Homebrew ruleset has no built-in classes, so it offers every library class.
+  const [libraryClasses, setLibraryClasses] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    listHomebrewClasses(isHomebrewRuleset(ruleset) ? undefined : ruleset).then((rows) => {
+      if (active) setLibraryClasses(rows.map((r) => ({ id: String(r.id), name: `${r.name} (homebrew)` })));
+    });
+    return () => {
+      active = false;
+    };
+  }, [visible, ruleset]);
+  const classOptions = useMemo(
+    () => [...getRulesetCatalog(ruleset).classes.map((c) => ({ id: c.id, name: c.name })), ...libraryClasses],
+    [ruleset, libraryClasses],
+  );
 
   const [name, setName] = useState(initial?.name ?? "");
   const [parentClassId, setParentClassId] = useState(initial?.parentClassId ?? "");

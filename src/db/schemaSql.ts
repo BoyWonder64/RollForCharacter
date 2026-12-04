@@ -42,6 +42,7 @@ export const CREATE_TABLES_SQL = `
     saving_throw_proficiencies TEXT NOT NULL DEFAULT '',
     custom_race_ability_bonuses TEXT NOT NULL DEFAULT '',
     custom_race_size TEXT NOT NULL DEFAULT 'Medium',
+    race_lineage TEXT NOT NULL DEFAULT '',
     custom_race_speed INTEGER NOT NULL DEFAULT 30,
     custom_race_traits TEXT NOT NULL DEFAULT '',
     custom_class_hit_die INTEGER NOT NULL DEFAULT 8,
@@ -113,7 +114,8 @@ export const CREATE_TABLES_SQL = `
     classes TEXT NOT NULL DEFAULT '',
     description TEXT NOT NULL DEFAULT '',
     source_key TEXT NOT NULL DEFAULT '',
-    source_name TEXT NOT NULL DEFAULT ''
+    source_name TEXT NOT NULL DEFAULT '',
+    icon TEXT NOT NULL DEFAULT ''
   );
 
   CREATE TABLE IF NOT EXISTS character_spells (
@@ -320,7 +322,9 @@ export const CREATE_TABLES_SQL = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
     resource_id TEXT NOT NULL,
-    uses_remaining INTEGER NOT NULL DEFAULT 0
+    uses_remaining INTEGER NOT NULL DEFAULT 0,
+    locked_long_rests INTEGER NOT NULL DEFAULT 0,
+    choice TEXT NOT NULL DEFAULT ''
   );
 
   CREATE TABLE IF NOT EXISTS character_custom_resources (

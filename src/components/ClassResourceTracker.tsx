@@ -1,16 +1,19 @@
 import { useCallback, useMemo, useState } from "react";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Alert, Image, Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "./AppText";
 import { useFocusEffect } from "expo-router";
 import {
   addCustomResource,
+  clearResourceLockout,
   customRowToInput,
   listCharacterResources,
   listCustomResources,
+  lockResourceAfterSuccess,
   removeCustomResource,
   resetResource,
   restoreResourceUse,
   rollResource,
+  setResourceChoice,
   setResourceOverride,
   spendResourceUse,
   updateCustomResource,
@@ -64,7 +67,7 @@ export function ClassResourceTracker({
   const [hitDiceExpanded, setHitDiceExpanded] = useState(false);
   const [manualEntryOpen, setManualEntryOpen] = useState(false);
   const [manualValue, setManualValue] = useState("");
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   const hitDie = getClassDefinitionForCharacter(character).hitDie;
   const atFullHp = character.currentHp >= character.maxHp;
   const spendHitDieDisabled = character.hitDiceRemaining <= 0 || atFullHp;
@@ -85,8 +88,34 @@ export function ClassResourceTracker({
     }, [refresh])
   );
 
-  async function handleUse(resourceId: string) {
+  async function handleUse(resource: CharacterResource) {
+    const resourceId = resource.definition.id;
     await spendResourceUse(character, resourceId);
+    refresh();
+    const lockout = resource.definition.successLockoutLongRests;
+    if (!lockout) return;
+    // Only a success locks it (Divine Intervention: "If your deity intervenes,
+    // you can't use this feature again for 7 days"); a failure recharges as usual.
+    Alert.alert(`Did ${resource.definition.name} succeed?`, `On a success it stays spent for ${lockout} long rests.`, [
+      { text: "No", style: "cancel" },
+      {
+        text: "Yes",
+        onPress: async () => {
+          await lockResourceAfterSuccess(character, resourceId);
+          refresh();
+        },
+      },
+    ]);
+  }
+
+  async function handleChoice(resource: CharacterResource, option: string) {
+    // Tapping the current pick clears it.
+    await setResourceChoice(character, resource.definition.id, resource.choice === option ? "" : option);
+    refresh();
+  }
+
+  async function handleClearLockout(resourceId: string) {
+    await clearResourceLockout(character, resourceId);
     refresh();
   }
 
@@ -271,7 +300,7 @@ export function ClassResourceTracker({
       {visible.map((resource) => {
         const { definition, max, remaining, customId, description, icon, rollFormula, overrideMax } = resource;
         const iconSource =
-          iconsEnabled && icon ? getCampaignItemIcon(iconStyle, icon as CampaignItemIconId) : undefined;
+          iconsEnabled && icon ? getCampaignItemIcon(icon as CampaignItemIconId) : undefined;
         const roll = lastRoll?.resourceId === definition.id ? lastRoll.text : undefined;
         return (
         <View key={definition.id} style={styles.row}>
@@ -295,7 +324,39 @@ export function ClassResourceTracker({
           </View>
           {!!description && <Text style={styles.description}>{description}</Text>}
           {!!roll && <Text style={styles.rollResult}>Rolled {roll}</Text>}
-          {definition.isPointPool ? (
+          {resource.lockedLongRests > 0 && (
+            <View style={styles.rowHeader}>
+              <Text style={styles.description}>
+                Locked after a success: recharges after {resource.lockedLongRests} more long{" "}
+                {resource.lockedLongRests === 1 ? "rest" : "rests"}.
+              </Text>
+              <Pressable onPress={() => handleClearLockout(definition.id)} hitSlop={8}>
+                <Text style={styles.editLink}>Clear</Text>
+              </Pressable>
+            </View>
+          )}
+          {definition.restChoice ? (
+            <View style={{ gap: 6 }}>
+              <Text style={styles.description}>
+                {definition.restChoice.label}: {resource.choice || "nothing yet"} -- change it when you finish a short or
+                long rest.
+              </Text>
+              <View style={styles.choiceRow}>
+                {definition.restChoice.options.map((option) => {
+                  const active = resource.choice === option;
+                  return (
+                    <Pressable
+                      key={option}
+                      style={[styles.choiceChip, active && styles.choiceChipActive]}
+                      onPress={() => handleChoice(resource, option)}
+                    >
+                      <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>{option}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : definition.isPointPool ? (
             <View style={styles.poolRow}>
               <Pressable
                 style={[styles.useButton, remaining <= 0 && styles.useButtonDisabled]}
@@ -327,7 +388,7 @@ export function ClassResourceTracker({
               <Pressable
                 style={[styles.useButton, remaining <= 0 && styles.useButtonDisabled]}
                 disabled={remaining <= 0}
-                onPress={() => handleUse(definition.id)}
+                onPress={() => handleUse(resource)}
               >
                 <Text style={styles.useButtonText}>Use</Text>
               </Pressable>
@@ -520,6 +581,17 @@ function createStyles(theme: Theme) {
       paddingVertical: 6,
     },
     useButtonFlex: { flex: 1, alignItems: "center" },
+    choiceRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    choiceChip: {
+      borderWidth: 1,
+      borderColor: theme.colors.border,
+      borderRadius: theme.radius,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    choiceChipActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+    choiceChipText: { color: theme.colors.text, fontSize: 12 },
+    choiceChipTextActive: { color: theme.colors.primaryText },
     useButtonDisabled: { opacity: 0.5 },
     useButtonText: {
       color: theme.colors.primaryText,

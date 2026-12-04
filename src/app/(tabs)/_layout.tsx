@@ -1,18 +1,23 @@
+import { useState } from "react";
 import { Image, View } from "react-native";
 import { Text } from "../../components/AppText";
-import { Tabs } from "expo-router";
+import { Tabs, router } from "expo-router";
 import { useTheme } from "../../theme/ThemeContext";
 import { useFontScale } from "../../features/settings/FontScaleContext";
 import { useIconSettings } from "../../features/icons/IconSettingsContext";
 import { getTabIcon } from "../../features/icons/iconAssets";
 import { useDmMode } from "../../features/settings/DmModeContext";
 import { useDeveloperMode } from "../../features/settings/DeveloperModeContext";
-import { usePartyMode } from "../../features/settings/PartyModeContext";
+import { RolePickerModal, type AppRole } from "../../components/RolePickerModal";
+
+// Module-level so the DM/player prompt shows once per app launch, not every
+// time this layout re-mounts.
+let roleAskedThisLaunch = false;
 
 function TabIcon({ tabName, focused }: { tabName: string; focused: boolean }) {
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   if (!iconsEnabled) return null;
-  const icon = getTabIcon(iconStyle, tabName);
+  const icon = getTabIcon(tabName);
   if (!icon) return null;
   return (
     <Image
@@ -27,11 +32,22 @@ export default function TabLayout() {
   const theme = useTheme();
   const { fontScale } = useFontScale();
   const { iconsEnabled } = useIconSettings();
-  const { dmMode } = useDmMode();
-  const { partyMode } = usePartyMode();
+  const { dmMode, setDmMode } = useDmMode();
   const { developerMode } = useDeveloperMode();
+  const [askRole, setAskRole] = useState(!roleAskedThisLaunch);
+
+  function handlePickRole(role: AppRole) {
+    roleAskedThisLaunch = true;
+    setAskRole(false);
+    if (role === "dm") {
+      if (!dmMode) setDmMode(true);
+      router.navigate("/(tabs)/encounter");
+    }
+  }
 
   return (
+    <>
+    <RolePickerModal visible={askRole} onPick={handlePickRole} />
     <Tabs
       screenOptions={{
         sceneStyle: { backgroundColor: "transparent" },
@@ -107,25 +123,14 @@ export default function TabLayout() {
           tabBarIcon: ({ focused }) => <TabIcon tabName="encounter" focused={focused} />,
         }}
       />
-      {/* Paid feature: `href: null` hides the tab while Party mode is off. */}
-      <Tabs.Screen
-        name="party"
-        options={{
-          title: "Party",
-          href: partyMode ? undefined : null,
-          tabBarIcon: ({ focused }) => <TabIcon tabName="party" focused={focused} />,
-        }}
-      />
-      {/* Settings keeps the system font so its own picker stays readable
-          no matter which font is currently selected. */}
       <Tabs.Screen
         name="settings"
         options={{
           title: "Settings",
-          headerTitleStyle: { fontSize: 20 * fontScale },
           tabBarIcon: ({ focused }) => <TabIcon tabName="settings" focused={focused} />,
         }}
       />
     </Tabs>
+    </>
   );
 }

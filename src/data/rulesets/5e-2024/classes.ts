@@ -2,12 +2,12 @@ import type { ClassDefinition, EquipmentLine } from "../types";
 import { armor, gold, item, itemChoice, weapon } from "../equipmentHelpers";
 
 // ---------------------------------------------------------------------------
-// Legal note (2024 D&D 5th Edition ruleset -- "SRD 5.2")
+// Legal note (2024 5th Edition ruleset -- "SRD 5.2")
 // ---------------------------------------------------------------------------
 // Source: the official System Reference Document 5.2 ("SRD 5.2"), Wizards
-// of the Coast's free rules reference for the 2024 revision of D&D 5th
+// of the Coast's free rules reference for the 2024 revision of 5th
 // Edition (the printing informally nicknamed "5.5e" -- WotC's own name for
-// it is simply "the 2024 rules"/"D&D 5e (2024)"). Released April 2025.
+// it is simply "the 2024 rules"). Released April 2025.
 // Official SRD 5.2 permalink: https://dnd.wizards.com/resources/systems-reference-document
 // Current SRD 5.2 PDF (as verified at the time of writing):
 //   https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf

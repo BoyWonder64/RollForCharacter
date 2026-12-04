@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { ThemeBackdropArt } from "../../components/ThemeBackdropArt";
-import { SectionHeading } from "../../components/PixelFrame";
+import { PixelFrameOverlay, SectionHeading } from "../../components/PixelFrame";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../components/AppText";
 import { useFocusEffect } from "expo-router";
@@ -11,6 +11,9 @@ import { DmEncountersModal } from "../../components/DmEncountersModal";
 import { DmInitiativeTracker } from "../../components/DmInitiativeTracker";
 import { DmPartyRoller } from "../../components/DmPartyRoller";
 import { DmSessionNotes } from "../../components/DmSessionNotes";
+import { DmCampaignSelect } from "../../components/DmCampaignSelect";
+import { DmCampaignManageModal } from "../../components/DmCampaignManageModal";
+import { deleteDmCampaign, loadDmCampaigns, renameDmCampaign } from "../../features/dm/dmNotesRepo";
 import { createDmStyles } from "../../components/dmStyles";
 import { listCharacters } from "../../features/characters/characterRepo";
 import {
@@ -21,6 +24,7 @@ import {
   type DmCreatureRow,
   type MonsterCatalogRow,
 } from "../../features/dm/dmCreatureRepo";
+import { clearInitiativeState } from "../../features/dm/initiativeState";
 import { DIFFICULTY_LABELS, rateEncounterDifficulty } from "../../features/dm/encounterDifficulty";
 import { appendRoll, type DmRollEntry, type RollSink } from "../../features/dm/rollLog";
 import { useDmMode } from "../../features/settings/DmModeContext";
@@ -55,6 +59,13 @@ export default function EncounterScreen() {
   const [log, setLog] = useState<DmRollEntry[]>([]);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [encountersVisible, setEncountersVisible] = useState(false);
+  // Bumped to remount the initiative tracker when the fight is replaced, so
+  // its saved round/turn start over with the new creatures.
+  const [trackerKey, setTrackerKey] = useState(0);
+  // The DM picks a campaign each time the app opens; null shows the picker.
+  const [campaign, setCampaign] = useState<string | null>(null);
+  const [campaignCount, setCampaignCount] = useState(0);
+  const [manageOpen, setManageOpen] = useState(false);
 
   const catalogById = useMemo(() => new Map(catalog.map((m) => [m.id, m])), [catalog]);
 
@@ -80,6 +91,12 @@ export default function EncounterScreen() {
     }, [refresh])
   );
 
+  const resetCombat = useCallback(async () => {
+    await clearInitiativeState();
+    setTrackerKey((k) => k + 1);
+    refresh();
+  }, [refresh]);
+
   const handleRoll: RollSink = useCallback((result, natural = null, dc) => {
     setLog((prev) => appendRoll(prev, result, natural, dc));
   }, []);
@@ -93,7 +110,7 @@ export default function EncounterScreen() {
         style: "destructive",
         onPress: async () => {
           await clearDmCreatures();
-          refresh();
+          await resetCombat();
         },
       },
     ]);
@@ -107,6 +124,24 @@ export default function EncounterScreen() {
     );
   }
 
+  if (!campaign) {
+    return (
+      <ScrollView
+        style={{ flex: 1, backgroundColor: theme.screenBackground }}
+        contentContainerStyle={{ padding: 16, flexGrow: 1, justifyContent: "center" }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <ThemeBackdropArt />
+        <DmCampaignSelect
+          onSelect={(name) => {
+            setCampaign(name);
+            loadDmCampaigns().then((c) => setCampaignCount(c.names.length));
+          }}
+        />
+      </ScrollView>
+    );
+  }
+
   const latest = log[0];
   const tabs: { key: TabKey; label: string }[] = [
     { key: "encounter", label: "Encounter" },
@@ -117,6 +152,31 @@ export default function EncounterScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.screenBackground }}>
+      <View
+        style={[
+          styles.row,
+          {
+            backgroundColor: theme.colors.surface,
+            borderBottomWidth: 1,
+            borderBottomColor: theme.colors.border,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
+          },
+        ]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={styles.resultLabel}>Campaign</Text>
+          <Text style={styles.sectionTitle} numberOfLines={1}>
+            {campaign}
+          </Text>
+        </View>
+        <Pressable style={styles.secondaryButton} onPress={() => setManageOpen(true)}>
+          <Text style={styles.secondaryButtonText}>Manage</Text>
+        </Pressable>
+        <Pressable style={styles.secondaryButton} onPress={() => setCampaign(null)}>
+          <Text style={styles.secondaryButtonText}>Switch</Text>
+        </Pressable>
+      </View>
       <View
         style={{
           backgroundColor: theme.colors.surface,
@@ -170,6 +230,7 @@ export default function EncounterScreen() {
         {activeTab === "encounter" && (
           <>
             <DmInitiativeTracker
+              key={trackerKey}
               characters={characters}
               creatures={creatures}
               partyInitiative={partyInitiative}
@@ -180,9 +241,10 @@ export default function EncounterScreen() {
 
             <View style={styles.section}>
               <View style={styles.headerRow}>
-                <Text style={styles.sectionTitle}>
-                  Creatures{creatures.length > 0 ? ` (${creatures.length})` : ""}
-                </Text>
+                <SectionHeading
+                  title={`Creatures${creatures.length > 0 ? ` (${creatures.length})` : ""}`}
+                  textStyle={styles.sectionTitle}
+                />
                 <View style={styles.row}>
                   <Button
                     variant="secondary"
@@ -220,9 +282,12 @@ export default function EncounterScreen() {
               )}
 
               {creatures.length === 0 ? (
-                <Text style={styles.hint}>
-                  No creatures yet. Add some from the SRD bestiary, or make your own.
-                </Text>
+<View style={styles.emptyBox}>
+                  <PixelFrameOverlay />
+                  <Text style={styles.hint}>
+                    No creatures yet. Add some from the SRD bestiary, or make your own.
+                  </Text>
+                </View>
               ) : (
                 creatures.map((creature) => (
                   <DmCreatureCard
@@ -245,7 +310,10 @@ export default function EncounterScreen() {
         {activeTab === "log" && (
           <View>
             {log.length === 0 ? (
-              <Text style={styles.hint}>Nothing rolled yet — rolls made anywhere in DM mode appear here.</Text>
+<View style={styles.emptyBox}>
+                <PixelFrameOverlay />
+                <Text style={styles.hint}>Nothing rolled yet — rolls made anywhere in DM mode appear here.</Text>
+              </View>
             ) : (
               <>
                 <View style={styles.headerRow}>
@@ -256,6 +324,7 @@ export default function EncounterScreen() {
                 </View>
                 {log.map((entry) => (
                   <View key={entry.id} style={[styles.card, styles.row, { paddingVertical: 8 }]}>
+                    <PixelFrameOverlay scale={0.75} />
                     <Text style={[styles.resultTotal, { width: 44, textAlign: "center", fontSize: 18 }]}>
                       {entry.total}
                     </Text>
@@ -280,7 +349,7 @@ export default function EncounterScreen() {
           </View>
         )}
 
-        {activeTab === "notes" && <DmSessionNotes />}
+        {activeTab === "notes" && <DmSessionNotes key={campaign} campaign={campaign} />}
         </View>
       </ScrollView>
 
@@ -289,11 +358,28 @@ export default function EncounterScreen() {
         onClose={() => setPickerVisible(false)}
         onChanged={refresh}
       />
+      <DmCampaignManageModal
+        visible={manageOpen}
+        campaignName={campaign}
+        canDelete={campaignCount > 1}
+        onClose={() => setManageOpen(false)}
+        onRename={async (newName) => {
+          setCampaign((await renameDmCampaign(campaign, newName)).active);
+          setManageOpen(false);
+        }}
+        onDelete={async () => {
+          const next = await deleteDmCampaign(campaign);
+          setCampaignCount(next.names.length);
+          setManageOpen(false);
+          setCampaign(null); // back to the picker
+        }}
+      />
       <DmEncountersModal
         visible={encountersVisible}
         hasCreatures={creatures.length > 0}
         onClose={() => setEncountersVisible(false)}
         onChanged={refresh}
+        onLoaded={resetCombat}
       />
     </View>
   );

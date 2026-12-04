@@ -1,4 +1,4 @@
-# D&D 3.5 Edition: gap audit
+# 3.5 Edition: gap audit
 
 Audited 2026-11-02 by reading the code and grepping for where each 3.5e field is used. Nothing here was checked on a device. Items say **Verified** when a search or the code confirmed them, and **Inferred** when it follows from the code but was not run.
 

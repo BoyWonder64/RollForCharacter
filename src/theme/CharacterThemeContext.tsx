@@ -29,11 +29,12 @@ export function CharacterThemeProvider({
   const mode = global.theme.mode;
   const customTheme = global.customTheme;
   const transparentBoxes = global.transparentBoxes;
+  const backgroundImages = global.backgroundImages;
   // Memoised: a fresh theme object on every render would make every component below
   // rebuild its styles each time the sheet refreshes.
   const theme = useMemo(
-    () => resolveTheme(family, mode, fontChoice, customTheme, transparentBoxes),
-    [family, mode, fontChoice, customTheme, transparentBoxes]
+    () => resolveTheme(family, mode, fontChoice, customTheme, transparentBoxes, backgroundImages),
+    [family, mode, fontChoice, customTheme, transparentBoxes, backgroundImages]
   );
   const value = useMemo(() => ({ ...global, theme, family, fontChoice }), [global, theme, family, fontChoice]);
 

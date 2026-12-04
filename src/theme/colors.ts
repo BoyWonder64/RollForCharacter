@@ -270,7 +270,7 @@ export const THEME_FAMILIES: Record<ThemeFamilyId, ThemeFamilyDefinition> = {
     },
   },
 
-  // Crimson: classic red-box D&D — deep crimson, black, and gold trim.
+  // Crimson: classic tabletop red — deep crimson, black, and gold trim.
   crimson: {
     label: "Crimson",
     // Fort of Illusion (CraftPix "Background Castle"): tiled wall.
@@ -408,7 +408,7 @@ export const THEME_FAMILIES: Record<ThemeFamilyId, ThemeFamilyDefinition> = {
     },
   },
 
-  // Galaxy: Star Wars gold — black space with crawl-yellow, parchment gold in light mode.
+  // Galaxy: space-opera gold — black space with bright yellow, parchment gold in light mode.
   galaxy: {
     label: "Galaxy",
     pixel: GALAXY_PIXEL_KIT,

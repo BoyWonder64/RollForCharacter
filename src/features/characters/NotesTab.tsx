@@ -39,7 +39,7 @@ export function NotesTab({ character }: { character: Character }) {
   const characterId = character.id;
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
 
   const [notes, setNotes] = useState<NoteRow[]>([]);
   const [noteModalOpen, setNoteModalOpen] = useState(false);
@@ -195,7 +195,7 @@ export function NotesTab({ character }: { character: Character }) {
       ) : (
         items.map((item) => {
           const icon = iconsEnabled
-            ? getCampaignItemIcon(iconStyle, item.icon as CampaignItemIconId)
+            ? getCampaignItemIcon(item.icon as CampaignItemIconId)
             : undefined;
           return (
             <View key={item.id} style={styles.itemRow}>

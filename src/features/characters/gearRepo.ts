@@ -186,6 +186,51 @@ export async function addWeaponFromHomebrew(
   await touchCharacterUpdatedAt(characterId);
 }
 
+// --- Homebrew library as picker catalog -------------------------------------
+// The Homebrew ruleset has no built-in weapons/armor, so its Add Weapon / Add
+// Armor pickers list the whole homebrew library (every ruleset's entries)
+// instead, shaped like catalog definitions. Their ids carry this prefix so a
+// pick routes to addWeaponFromHomebrew/addArmorFromHomebrew.
+const HOMEBREW_GEAR_ID_PREFIX = "homebrew-";
+
+/** The homebrew-library row id behind a picker id from the lists below, or null for a real catalog id. */
+export function parseHomebrewGearId(pickerId: string): number | null {
+  if (!pickerId.startsWith(HOMEBREW_GEAR_ID_PREFIX)) return null;
+  const id = Number(pickerId.slice(HOMEBREW_GEAR_ID_PREFIX.length));
+  return Number.isInteger(id) ? id : null;
+}
+
+export async function listHomebrewWeaponDefinitions(): Promise<WeaponDefinition[]> {
+  const rows = await listHomebrewWeapons();
+  return rows.map((row) => ({
+    id: `${HOMEBREW_GEAR_ID_PREFIX}${row.id}`,
+    name: row.name,
+    category: row.category as WeaponDefinition["category"],
+    cost: row.cost,
+    damageDice: row.damageDice,
+    damageType: row.damageType,
+    weight: row.weight,
+    properties: parseWeaponProperties(row.properties),
+    description: row.description,
+  }));
+}
+
+export async function listHomebrewArmorDefinitions(): Promise<ArmorDefinition[]> {
+  const rows = await listHomebrewArmor();
+  return rows.map((row) => ({
+    id: `${HOMEBREW_GEAR_ID_PREFIX}${row.id}`,
+    name: row.name,
+    category: row.category as ArmorDefinition["category"],
+    cost: row.cost,
+    baseArmorClass: row.baseArmorClass,
+    dexModifier: (["full", "max2", "none"] as const).find((m) => m === row.dexModifier) ?? "full",
+    strengthRequirement: row.strengthRequirement ?? undefined,
+    stealthDisadvantage: row.stealthDisadvantage,
+    weight: row.weight,
+    description: row.description,
+  }));
+}
+
 export async function listHomebrewArmor(ruleset?: string) {
   const rows = await db.select().from(homebrewArmor).orderBy(homebrewArmor.name);
   return ruleset ? rows.filter((a) => a.ruleset === ruleset) : rows;

@@ -1,5 +1,3 @@
-import type { IconStyleId } from "./iconStyles";
-import * as shikashi from "./shikashiAssets";
 
 export const CAMPAIGN_ITEM_ICON_IDS = [
   "potion",
@@ -93,7 +91,7 @@ const CAMPAIGN_ITEM_ICONS_PIXEL: Record<CampaignItemIconId, number> = {
 
 // Conditions checklist (src/components/ConditionsChecklist.tsx) -- one icon per
 // 5e boolean condition plus a 15th for exhaustion. The Raven sheet has no
-// icons drawn for these specific D&D states, so these are the closest
+// icons drawn for these specific game states, so these are the closest
 // generic status-effect glyphs on the sheet (see ART_ONBOARDING.md if this
 // ever gets swapped for purpose-drawn art) -- keys match `ConditionDefinition.id`
 // in src/data/conditions.ts, plus "exhaustion".
@@ -115,66 +113,28 @@ const CONDITION_ICONS_PIXEL: Record<string, number> = {
   exhaustion: require("../../../assets/icons/conditions/exhaustion.png"),
 };
 
-const EQUIPMENT_SLOT_ICONS_BY_STYLE: Record<IconStyleId, Record<string, number>> = {
-  pixel: EQUIPMENT_SLOT_ICONS_PIXEL,
-  shikashi: shikashi.SHIKASHI_EQUIPMENT,
-};
-
-const SPELL_SCHOOL_ICONS_BY_STYLE: Record<IconStyleId, Record<string, number>> = {
-  pixel: SPELL_SCHOOL_ICONS_PIXEL,
-  shikashi: shikashi.SHIKASHI_SPELL_SCHOOLS,
-};
-
-// The Dice Roller tab is a d20 in every icon style (cut from the d20 art in
-// assets/icons/dice/d20, scaled to true pixel size).
+// The Dice Roller tab is a d20 (cut from the d20 art in assets/icons/dice/d20,
+// scaled to true pixel size).
 const D20_TAB_ICON: number = require("../../../assets/icons/tabs/dice-roller-d20.png");
 
-const TAB_ICONS_BY_STYLE: Record<IconStyleId, Record<string, number>> = {
-  pixel: { ...TAB_ICONS_PIXEL, "dice-roller": D20_TAB_ICON },
-  shikashi: { ...shikashi.SHIKASHI_TABS, "dice-roller": D20_TAB_ICON },
-};
+const TAB_ICONS: Record<string, number> = { ...TAB_ICONS_PIXEL, "dice-roller": D20_TAB_ICON };
 
-const CAMPAIGN_ITEM_ICONS_BY_STYLE: Record<
-  IconStyleId,
-  Record<CampaignItemIconId, number>
-> = {
-  pixel: CAMPAIGN_ITEM_ICONS_PIXEL,
-  shikashi: shikashi.SHIKASHI_CAMPAIGN_ITEMS as Record<CampaignItemIconId, number>,
-};
-
-const CONDITION_ICONS_BY_STYLE: Record<IconStyleId, Record<string, number>> = {
-  pixel: CONDITION_ICONS_PIXEL,
-  shikashi: shikashi.SHIKASHI_CONDITIONS,
-};
-
-export function getEquipmentSlotIcon(
-  style: IconStyleId,
-  slot: string
-): number | undefined {
-  return EQUIPMENT_SLOT_ICONS_BY_STYLE[style]?.[slot];
+export function getEquipmentSlotIcon(slot: string): number | undefined {
+  return EQUIPMENT_SLOT_ICONS_PIXEL[slot];
 }
 
-export function getSpellSchoolIcon(
-  style: IconStyleId,
-  school: string
-): number | undefined {
-  return SPELL_SCHOOL_ICONS_BY_STYLE[style]?.[school.trim().toLowerCase()];
+export function getSpellSchoolIcon(school: string): number | undefined {
+  return SPELL_SCHOOL_ICONS_PIXEL[school.trim().toLowerCase()];
 }
 
-export function getTabIcon(style: IconStyleId, tabName: string): number | undefined {
-  return TAB_ICONS_BY_STYLE[style]?.[tabName];
+export function getTabIcon(tabName: string): number | undefined {
+  return TAB_ICONS[tabName];
 }
 
-export function getCampaignItemIcon(
-  style: IconStyleId,
-  iconId: CampaignItemIconId
-): number | undefined {
-  return CAMPAIGN_ITEM_ICONS_BY_STYLE[style]?.[iconId];
+export function getCampaignItemIcon(iconId: CampaignItemIconId): number | undefined {
+  return CAMPAIGN_ITEM_ICONS_PIXEL[iconId];
 }
 
-export function getConditionIcon(
-  style: IconStyleId,
-  conditionId: string
-): number | undefined {
-  return CONDITION_ICONS_BY_STYLE[style]?.[conditionId];
+export function getConditionIcon(conditionId: string): number | undefined {
+  return CONDITION_ICONS_PIXEL[conditionId];
 }

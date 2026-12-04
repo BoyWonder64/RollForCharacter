@@ -53,7 +53,11 @@ import { CharacterThemeProvider } from "../../../../theme/CharacterThemeContext"
 import { THEME_FAMILIES, type Theme, type ThemeFamilyId } from "../../../../theme/colors";
 import { FONT_CHOICE_ORDER, FONT_CHOICES, type FontChoiceId } from "../../../../theme/fonts";
 import { DoneAccessory } from "../../../../components/DoneAccessory";
-import { withAlpha } from "../../../../theme/alpha";
+import { HouseRulesEditor } from "../../../../components/HouseRulesEditor";
+import { withAlpha } from "../../../../theme/alpha";
+import { useSupporter } from "../../../../features/supporter/SupporterContext";
+import { isThemeLocked } from "../../../../features/supporter/entitlements";
+
 import { formatRulesText } from "../../../../features/catalog/formatRulesText";
 
 const FAMILY_ORDER: ThemeFamilyId[] = [
@@ -173,32 +177,6 @@ function toFormState(character: Character): FormState {
   };
 }
 
-function Stepper({
-  styles,
-  value,
-  min,
-  max,
-  onChange,
-}: {
-  styles: ReturnType<typeof createStyles>;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (next: number) => void;
-}) {
-  return (
-    <View style={styles.homebrewStepper}>
-      <Pressable style={styles.homebrewStepButton} onPress={() => onChange(Math.max(min, value - 1))}>
-        <Text style={styles.homebrewStepText}>−</Text>
-      </Pressable>
-      <Text style={styles.homebrewStepValue}>{value}</Text>
-      <Pressable style={styles.homebrewStepButton} onPress={() => onChange(Math.min(max, value + 1))}>
-        <Text style={styles.homebrewStepText}>+</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 function toInt(value: string, fallback: number): number {
   const parsed = parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -244,6 +222,7 @@ function LoadingView() {
 function EditCharacterBody({ characterId }: { characterId: number }) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const supporter = useSupporter();
   const [portraitModalOpen, setPortraitModalOpen] = useState(false);
   const [form, setForm] = useState<FormState | null>(null);
   // Multiclassed characters have one row per class, each with its own subclass; single-class characters have none and use form.subclass.
@@ -937,16 +916,25 @@ function EditCharacterBody({ characterId }: { characterId: number }) {
             const definition = THEME_FAMILIES[familyId];
             const active = form.themeFamily === familyId;
             const swatchColors = theme.mode === "dark" ? definition.dark : definition.light;
+            const locked = isThemeLocked(familyId, supporter.unlocked);
             return (
               <Pressable
                 key={familyId}
                 style={[styles.familyRow, active && styles.familyRowActive]}
-                onPress={() => updateField("themeFamily", familyId)}
+                onPress={() =>
+                  locked
+                    ? supporter.promptUnlock(`The ${definition.label} theme is part of the one-time unlock.`)
+                    : updateField("themeFamily", familyId)
+                }
+                accessibilityLabel={locked ? `${definition.label} (locked)` : definition.label}
               >
-                <View style={[styles.swatch, { backgroundColor: swatchColors.primary }]} />
+                <View
+                  style={[styles.swatch, { backgroundColor: swatchColors.primary }, locked && styles.lockedSwatch]}
+                />
                 <Text style={[styles.familyLabel, active && styles.familyLabelActive]}>
                   {definition.label}
                 </Text>
+                {locked && <Text style={styles.lockedBadge}>Locked</Text>}
               </Pressable>
             );
           })}
@@ -994,101 +982,10 @@ function EditCharacterBody({ characterId }: { characterId: number }) {
       />
 
       <SectionHeading title="Homebrew" textStyle={styles.sectionTitle} />
-      <Pressable
-        style={styles.xpToggle}
-        onPress={() => updateField("homebrewEnabled", !form.homebrewEnabled)}
-      >
-        <View style={[styles.xpCheckbox, form.homebrewEnabled && styles.xpCheckboxOn]} />
-        <Text style={styles.xpToggleLabel}>Enable homebrew options</Text>
-      </Pressable>
-      <Text style={styles.hint}>
-        ⚠ These options change the standard rules. Check with your DM before using them.
-      </Text>
-      {form.homebrewEnabled && (
-        <>
-          <Text style={styles.subLabel}>Extra concentration spells</Text>
-          <Text style={styles.hint}>
-            By the rules you can concentrate on one spell at a time. Each extra slot lets this
-            character concentrate on one more at once.
-          </Text>
-          <Stepper
-            styles={styles}
-            value={form.extraConcentrationSlots}
-            min={0}
-            max={10}
-            onChange={(v) => updateField("extraConcentrationSlots", v)}
-          />
-
-          <Text style={styles.subLabel}>Death save successes needed</Text>
-          <Text style={styles.hint}>Successes that stabilize a dying character (rules: 3).</Text>
-          <Stepper
-            styles={styles}
-            value={form.deathSaveSuccessesNeeded}
-            min={1}
-            max={10}
-            onChange={(v) => updateField("deathSaveSuccessesNeeded", v)}
-          />
-
-          <Text style={styles.subLabel}>Death save failures to die</Text>
-          <Text style={styles.hint}>Failures that kill a dying character (rules: 3).</Text>
-          <Stepper
-            styles={styles}
-            value={form.deathSaveFailuresNeeded}
-            min={1}
-            max={10}
-            onChange={(v) => updateField("deathSaveFailuresNeeded", v)}
-          />
-
-          <Text style={styles.subLabel}>Critical hit range</Text>
-          <Text style={styles.hint}>
-            Lowest natural d20 that counts as a critical hit. 20 is the rules; 19 gives a 19–20 crit
-            range.
-          </Text>
-          <Stepper
-            styles={styles}
-            value={form.critRangeMin}
-            min={2}
-            max={20}
-            onChange={(v) => updateField("critRangeMin", v)}
-          />
-
-          <Text style={styles.subLabel}>Attunement limit</Text>
-          <Text style={styles.hint}>
-            Most magic items a character can be attuned to at once (rules: 3). With homebrew off the
-            app doesn&apos;t cap attunement.
-          </Text>
-          <Stepper
-            styles={styles}
-            value={form.attunementLimit}
-            min={1}
-            max={20}
-            onChange={(v) => updateField("attunementLimit", v)}
-          />
-
-          <Text style={styles.subLabel}>Maximum ability score</Text>
-          <Text style={styles.hint}>Level-up and feat increases stop here (rules: 20, up to 30).</Text>
-          <Stepper
-            styles={styles}
-            value={form.abilityScoreMax}
-            min={20}
-            max={30}
-            onChange={(v) => updateField("abilityScoreMax", v)}
-          />
-
-          <Text style={styles.subLabel}>Inspiration points</Text>
-          <Text style={styles.hint}>
-            How many inspiration points can be held at once (rules: 1). Above 1 the sheet shows a
-            counter with − and +.
-          </Text>
-          <Stepper
-            styles={styles}
-            value={form.inspirationMax}
-            min={1}
-            max={10}
-            onChange={(v) => updateField("inspirationMax", v)}
-          />
-        </>
-      )}
+      <HouseRulesEditor
+        value={form}
+        onChange={(key, value) => setForm((prev) => (prev ? { ...prev, [key]: value } : prev))}
+      />
 
       <Pressable style={styles.saveButton} onPress={handleSave}>
         <Text style={styles.saveButtonText}>Save</Text>
@@ -1286,6 +1183,8 @@ function createStyles(theme: Theme) {
     swatch: { width: 20, height: 20, borderRadius: theme.radius },
     familyLabel: { color: theme.colors.text, fontWeight: "600" },
     familyLabelActive: { color: theme.colors.accent },
+    lockedSwatch: { opacity: 0.4 },
+    lockedBadge: { marginLeft: "auto", color: theme.colors.textMuted, fontSize: 12 },
     abilityGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     abilityField: { flexBasis: "31%", flexGrow: 0 },
     skillGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 },
@@ -1352,26 +1251,6 @@ function createStyles(theme: Theme) {
     },
     xpCheckboxOn: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
     xpToggleLabel: { color: theme.colors.text, fontWeight: "600", fontFamily: theme.displayFontFamily },
-    homebrewStepper: { flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 14 },
-    homebrewStepButton: {
-      width: 44,
-      height: 44,
-      alignItems: "center",
-      justifyContent: "center",
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      borderRadius: theme.radius,
-      backgroundColor: withAlpha(theme.colors.surface, theme.boxAlpha),
-    },
-    homebrewStepText: { color: theme.colors.text, fontSize: 22, fontWeight: "700" },
-    homebrewStepValue: {
-      color: theme.colors.text,
-      fontSize: 20,
-      fontWeight: "700",
-      minWidth: 28,
-      textAlign: "center",
-      fontFamily: theme.displayFontFamily,
-    },
     saveButton: {
       backgroundColor: theme.colors.primary,
       borderRadius: theme.radius,

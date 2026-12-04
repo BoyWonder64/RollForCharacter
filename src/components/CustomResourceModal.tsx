@@ -1,18 +1,12 @@
 import { useMemo, useState } from "react";
-import { Image, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "./AppText";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useTheme } from "../theme/ThemeContext";
 import type { Theme } from "../theme/colors";
 import type { AbilityScoreKey } from "../types/models";
-import { useIconSettings } from "../features/icons/IconSettingsContext";
-import {
-  CAMPAIGN_ITEM_ICON_IDS,
-  CAMPAIGN_ITEM_ICON_LABELS,
-  getCampaignItemIcon,
-  type CampaignItemIconId,
-} from "../features/icons/iconAssets";
 import { isValidRollFormula, ROLL_FORMULA_TOKENS } from "../features/dice/rollFormula";
+import { IconPicker } from "./IconPicker";
 import {
   formatLevelBreakpoints,
   parseLevelBreakpoints,
@@ -83,7 +77,6 @@ function CustomResourceForm({ initial, onClose, onConfirm, onDelete }: CustomRes
   const [isPointPool, setIsPointPool] = useState(initial?.isPointPool ?? false);
   const [icon, setIcon] = useState(initial?.icon ?? "");
   const [rollFormula, setRollFormula] = useState(initial?.rollFormula ?? "");
-  const { iconsEnabled, iconStyle } = useIconSettings();
 
   const parsedBreakpoints = parseLevelBreakpoints(breakpoints);
   const rollFormulaOk = rollFormula.trim() === "" || isValidRollFormula(rollFormula);
@@ -238,23 +231,7 @@ function CustomResourceForm({ initial, onClose, onConfirm, onDelete }: CustomRes
         </Text>
 
         <Text style={styles.fieldLabel}>Icon (optional)</Text>
-        <View style={styles.iconGrid}>
-          <Pressable onPress={() => setIcon("")} style={[styles.iconChip, icon === "" && styles.iconChipActive]}>
-            <Text style={styles.iconFallback}>None</Text>
-          </Pressable>
-          {CAMPAIGN_ITEM_ICON_IDS.map((id: CampaignItemIconId) => {
-            const source = iconsEnabled ? getCampaignItemIcon(iconStyle, id) : undefined;
-            return (
-              <Pressable key={id} onPress={() => setIcon(id)} style={[styles.iconChip, icon === id && styles.iconChipActive]}>
-                {source ? (
-                  <Image source={source} style={styles.iconImage} resizeMode="contain" />
-                ) : (
-                  <Text style={styles.iconFallback}>{CAMPAIGN_ITEM_ICON_LABELS[id][0]}</Text>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
+        <IconPicker value={icon} onChange={setIcon} />
       </KeyboardAwareScrollView>
 
       <View style={styles.buttonRow}>
@@ -355,20 +332,6 @@ function createStyles(theme: Theme) {
     },
     inputInvalid: { borderColor: "#c0392b" },
     hintInvalid: { color: "#c0392b" },
-    iconGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    iconChip: {
-      width: 44,
-      height: 44,
-      borderRadius: theme.radius,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderWidth: 1,
-      borderColor: theme.colors.border,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    iconChipActive: { borderColor: theme.colors.primary, borderWidth: 2 },
-    iconImage: { width: 28, height: 28 },
-    iconFallback: { color: theme.colors.text, fontWeight: "700", fontSize: 11 },
     shortInput: { width: 90, marginTop: 8 },
     spacedInput: { marginTop: 10 },
     multilineInput: { minHeight: 60, textAlignVertical: "top" },

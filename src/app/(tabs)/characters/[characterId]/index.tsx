@@ -39,6 +39,7 @@ import {
   structuredRollToResult,
 } from "../../../../features/dice/structuredRolls";
 import { saveRoll } from "../../../../features/dice/diceRepo";
+import { grantRaceSpells } from "../../../../features/characters/raceSpells";
 import { useTheme, useThemeContext } from "../../../../theme/ThemeContext";
 import { CharacterThemeProvider } from "../../../../theme/CharacterThemeContext";
 import type { Theme } from "../../../../theme/colors";
@@ -152,9 +153,12 @@ function CharacterSheetBody({
   );
 
   async function handleLevelUpConfirm(choices: LevelUpChoices, classId?: string) {
+    const previousLevel = character.level;
     const outcome = classId
       ? await levelUpClass(characterId, classId, choices)
       : await levelUp(characterId, choices);
+    // Lineage/race spells unlocked at the new level (Elven Lineage at 3 and 5, ...).
+    const raceSpells = outcome ? await grantRaceSpells(characterId, previousLevel) : [];
     setLevelUpModalOpen(false);
     refresh();
     listCharacterClasses(characterId).then(setClassRows);
@@ -169,7 +173,10 @@ function CharacterSheetBody({
           : `+${outcome.hpGain} max HP${
               outcome.roll !== undefined ? ` (rolled ${outcome.roll})` : ""
             }`;
-      const featureLines = outcome.featuresGained.map((f) => `• ${f.name}`).join("\n");
+      const featureLines = [
+        ...outcome.featuresGained.map((f) => `• ${f.name}`),
+        ...raceSpells.map((name) => `• ${name} (race spell)`),
+      ].join("\n");
       const body = [hpLine + profLine, featureLines].filter(Boolean).join("\n\n");
       Alert.alert(`Level ${outcome.newLevel}!`, body);
     }
@@ -180,7 +187,9 @@ function CharacterSheetBody({
     className: string,
     choices: LevelUpChoices
   ) {
+    const previousLevel = character.level;
     const outcome = await addClass(characterId, classId, className, choices);
+    const raceSpells = outcome ? await grantRaceSpells(characterId, previousLevel) : [];
     setLevelUpModalOpen(false);
     refresh();
     listCharacterClasses(characterId).then(setClassRows);
@@ -189,7 +198,10 @@ function CharacterSheetBody({
         choices.hpMethod === "manual"
           ? "Set your HP for this level yourself in Edit."
           : `+${outcome.hpGain} max HP${outcome.roll !== undefined ? ` (rolled ${outcome.roll})` : ""}`;
-      const featureLines = outcome.featuresGained.map((f) => `• ${f.name}`).join("\n");
+      const featureLines = [
+        ...outcome.featuresGained.map((f) => `• ${f.name}`),
+        ...raceSpells.map((name) => `• ${name} (race spell)`),
+      ].join("\n");
       const body = [hpLine, featureLines].filter(Boolean).join("\n\n");
       Alert.alert(`${className} 1!`, body);
     }

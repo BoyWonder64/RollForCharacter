@@ -51,14 +51,14 @@ const CREDITS: { title: string; text: string }[] = [
   },
 ];
 
-// D&D rules content sources used by this app's catalogs (races, classes,
+// Rules content sources used by this app's catalogs (races, classes,
 // spells, feats, magic items, monsters, conditions). Wizards of the Coast
 // SRD content only (CC BY 4.0, attribution-only) -- third-party publishers
 // (Kobold Press, EN Publishing/Level Up A5E, Open Design LLC) were pulled
 // in during an earlier pass and then removed at the user's request, so
 // this list and this app's catalogs are WotC-only going forward. See
-// docs/DND_CONTENT_SOURCES.md for the full research/reversal history.
-const DND_CONTENT_SOURCES: { title: string; publisher: string; license: string; url: string }[] = [
+// docs/RULES_CONTENT_SOURCES.md for the full research/reversal history.
+const RULES_CONTENT_SOURCES: { title: string; publisher: string; license: string; url: string }[] = [
   {
     title: "System Reference Document 5.1 (2014 rules)",
     publisher: "Wizards of the Coast",
@@ -66,7 +66,7 @@ const DND_CONTENT_SOURCES: { title: string; publisher: string; license: string; 
     url: "https://dnd.wizards.com/resources/systems-reference-document",
   },
   {
-    title: "System Reference Document 5.2 (2024 rules)",
+    title: "System Reference Document 5.2.1 (2024 rules)",
     publisher: "Wizards of the Coast",
     license: "CC BY 4.0",
     url: "https://dnd.wizards.com/resources/systems-reference-document",
@@ -156,7 +156,7 @@ export default function LegalScreen() {
           </View>
         ))}
 
-        <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>D&amp;D Content Sources</Text>
+        <Text style={[styles.sectionTitle, styles.sectionTitleSpaced]}>Rules Content Sources</Text>
         <Text style={styles.hint}>
           Races, classes, spells, feats, magic items, monsters, and conditions this app ships
           as catalog entries are drawn from these openly-licensed rules documents: the 5th
@@ -167,7 +167,7 @@ export default function LegalScreen() {
           magic items, monsters, and abilities are your own content, not SRD/CC-BY/OGL material,
           and aren&apos;t covered by the licenses or attributions on this screen.
         </Text>
-        {DND_CONTENT_SOURCES.map((source) => (
+        {RULES_CONTENT_SOURCES.map((source) => (
           <Pressable
             key={source.title}
             style={styles.creditRow}
@@ -191,7 +191,7 @@ export default function LegalScreen() {
         </View>
         <View style={styles.creditRow}>
           <PixelFrameOverlay scale={0.75} />
-          <Text style={styles.creditTitle}>System Reference Document 5.2 / 5.2.1</Text>
+          <Text style={styles.creditTitle}>System Reference Document 5.2.1</Text>
           <Text style={styles.creditText}>{CC_BY_NOTICE_SRD_5_2}</Text>
         </View>
 

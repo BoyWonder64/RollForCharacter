@@ -1,4 +1,4 @@
-import { stripExtraConcentrationIds } from "../characters/concentration";
+import { stripExtraConcentrationIds } from "./concentration";
 import { eq } from "drizzle-orm";
 import { db } from "../../db/client";
 import {
@@ -24,9 +24,8 @@ import type { Character } from "../../types/models";
 
 /**
  * A character plus everything "owned by" it, serialized as one JSON
- * document for cloud sync -- see the sync plan's rationale: local child
- * tables have no per-row updatedAt to diff against, so sync happens at
- * whole-character granularity rather than a relational row-by-row mirror.
+ * document. Built for the cloud sync that was removed on 2026-11-13; it is
+ * now only used to duplicate a character on the same device.
  * Catalog-linked rows (spells/feats/magic items) carry the
  * catalog's stable `slug`/identity fields rather than the local
  * autoincrement id, since that id isn't portable across devices.
@@ -35,7 +34,8 @@ export type CharacterDocument = {
   character: Omit<Character, "id" | "syncId" | "createdAt" | "updatedAt">;
   classes: { classId: string; className: string; level: number; subclass: string; sortOrder: number }[];
   spellSlots: { level: number; total: number; used: number }[];
-  spells: { slug: string | null; name: string; level: number; prepared: boolean }[];
+  /** `description`/`icon` are optional: older documents omit them. Only used to recreate a custom spell. */
+  spells: { slug: string | null; name: string; level: number; prepared: boolean; description?: string; icon?: string }[];
   weapons: {
     catalogId: string | null;
     name: string;
@@ -88,7 +88,8 @@ export type CharacterDocument = {
     equipped: boolean;
     description: string;
   }[];
-  resourceUses: { resourceId: string; usesRemaining: number }[];
+  /** `lockedLongRests` is optional: documents synced before it existed omit it. */
+  resourceUses: { resourceId: string; usesRemaining: number; lockedLongRests?: number; choice?: string }[];
   customResources: {
     name: string;
     description: string;
@@ -136,6 +137,8 @@ export async function buildCharacterDocument(characterId: number): Promise<Chara
         name: spells.name,
         level: spells.level,
         prepared: characterSpells.prepared,
+        description: spells.description,
+        icon: spells.icon,
       })
       .from(characterSpells)
       .innerJoin(spells, eq(characterSpells.spellId, spells.id))
@@ -228,7 +231,12 @@ export async function buildCharacterDocument(characterId: number): Promise<Chara
     campaignItems: campaignItemRows.map((r) => ({ name: r.name, description: r.description, icon: r.icon })),
     feats: featRows,
     magicItemsOwned: magicItemRows,
-    resourceUses: resourceUseRows.map((r) => ({ resourceId: r.resourceId, usesRemaining: r.usesRemaining })),
+    resourceUses: resourceUseRows.map((r) => ({
+      resourceId: r.resourceId,
+      usesRemaining: r.usesRemaining,
+      lockedLongRests: r.lockedLongRests,
+      choice: r.choice,
+    })),
     customResources: customResourceRows.map((r) => ({
       name: r.name,
       description: r.description,
@@ -252,14 +260,22 @@ export async function buildCharacterDocument(characterId: number): Promise<Chara
   };
 }
 
-async function resolveSpellId(slug: string | null, name: string, level: number): Promise<number> {
+async function resolveSpellId(
+  slug: string | null,
+  name: string,
+  level: number,
+  custom: { description?: string; icon?: string } = {}
+): Promise<number> {
   if (slug) {
     const [bySlug] = await db.select().from(spells).where(eq(spells.slug, slug));
     if (bySlug) return bySlug.id;
   }
   const [byName] = await db.select().from(spells).where(eq(spells.name, name));
   if (byName) return byName.id;
-  const [created] = await db.insert(spells).values({ name, level, slug }).returning();
+  const [created] = await db
+    .insert(spells)
+    .values({ name, level, slug, description: custom.description ?? "", icon: custom.icon ?? "" })
+    .returning();
   return created.id;
 }
 
@@ -352,7 +368,7 @@ async function writeCharacterChildren(characterId: number, doc: CharacterDocumen
     await db.insert(spellSlots).values(doc.spellSlots.map((s) => ({ characterId, ...s })));
   }
   for (const spell of doc.spells) {
-    const spellId = await resolveSpellId(spell.slug, spell.name, spell.level);
+    const spellId = await resolveSpellId(spell.slug, spell.name, spell.level, spell);
     await db.insert(characterSpells).values({ characterId, spellId, prepared: spell.prepared });
   }
   if (doc.weapons.length > 0) {
@@ -400,7 +416,15 @@ async function writeCharacterChildren(characterId: number, doc: CharacterDocumen
     });
   }
   if (doc.resourceUses.length > 0) {
-    await db.insert(characterResourceUses).values(doc.resourceUses.map((r) => ({ characterId, ...r })));
+    await db.insert(characterResourceUses).values(
+      doc.resourceUses.map((r) => ({
+        characterId,
+        resourceId: r.resourceId,
+        usesRemaining: r.usesRemaining,
+        lockedLongRests: r.lockedLongRests ?? 0,
+        choice: r.choice ?? "",
+      }))
+    );
   }
   if (doc.customResources.length > 0) {
     await db.insert(characterCustomResources).values(doc.customResources.map((r) => ({ characterId, ...r })));

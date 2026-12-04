@@ -57,6 +57,34 @@ export type RaceDefinition = {
   languages?: RaceLanguageGrant;
   /** This race's limited-use traits (Breath Weapon, Relentless Endurance, ...), tracked the same way as `ClassProgression.resources`. Gated by total character level rather than a class level. */
   resources?: ClassResourceDefinition[];
+  /** Weapon proficiencies a trait grants (2014 Dwarven Combat Training), unioned with the class's by `effectiveWeaponProficiencies`. Same phrasing as `ClassDefinition.weaponProficiencies`. */
+  weaponProficiencies?: string[];
+  /** Skill ids a trait grants outright (2014 Keen Senses, Menacing). Applied by `isSkillProficient` even if not stored on the character. */
+  skillProficiencies?: string[];
+  /** Extra skills of the player's choice (2014 Skill Versatility, 2024 Skillful), picked in the wizard on top of the class's. `options` limits the list when the trait does (2024 Keen Senses). */
+  skillChoice?: { count: number; options?: string[] };
+  /** A tool proficiency the player picks from a short list (2014 Dwarf Tool Proficiency). Saved into the character's Other Proficiencies text. */
+  toolChoice?: { options: string[] };
+  /** Spells every member of the race gets (Tiefling Thaumaturgy, Hellish Rebuke at 3, ...). */
+  spells?: RaceSpellGrant[];
+  /** A sub-choice that grants spells (2024 Elven Lineage, Gnomish Lineage, Fiendish Legacy). Stored as `characters.raceLineage`. */
+  lineageChoice?: { label: string; options: RaceLineageOption[] };
+};
+
+/** A spell a race trait adds to the character's spell list once they reach `atCharacterLevel`. */
+export type RaceSpellGrant = {
+  /** Spell catalog id (the `spells.slug` column). */
+  slug: string;
+  /** Used if the slug isn't in the seeded catalog, so the grant still shows up by name. */
+  name: string;
+  level: number;
+  atCharacterLevel: number;
+};
+
+export type RaceLineageOption = {
+  id: string;
+  name: string;
+  spells: RaceSpellGrant[];
 };
 
 /** A known language a character can speak/read/write. */
@@ -232,6 +260,25 @@ export type ClassResourceDefinition = {
    * restores every resource to its max regardless of this field.
    */
   shortRestRegain?: "all" | number;
+  /**
+   * A short-rest regain that only starts at a given class level, when the
+   * resource otherwise recovers on a long rest only -- 2014 Sorcerous
+   * Restoration (sorcerer 20: regain 4 Sorcery Points on a short rest).
+   */
+  shortRestRegainFromLevel?: { level: number; amount: number };
+  /**
+   * After a *successful* use, the resource stays spent for this many long
+   * rests instead of recharging on the next one (2014 Divine Intervention:
+   * "can't use this feature again for 7 days"). Spending it asks whether it
+   * succeeded; a failed use recharges on a long rest as normal.
+   */
+  successLockoutLongRests?: number;
+  /**
+   * Not a use counter but a standing choice the player re-picks on a rest
+   * (2014 Fiendish Resilience: a damage type to resist). Rendered as option
+   * chips; the pick is stored per character and rests never clear it.
+   */
+  restChoice?: { options: string[]; label: string };
   /**
    * Point pools that scale into the dozens (Ki/Focus Points, Sorcery
    * Points, Lay on Hands) rather than a handful of discrete uses --
@@ -410,9 +457,17 @@ export type RulesetCatalog = {
    * +1/+1/+1) without needing named-background data.
    */
   backgroundAbilityBonus?: { totalPoints: number; maxPerAbility: number };
+  /**
+   * True for the "Homebrew" ruleset: no built-in races/classes/spells/gear at
+   * all. Everything comes from the player's homebrew library (from every
+   * ruleset) or the inline "Custom…" builders, and house rules are switched on
+   * during character creation. Calculations use the same 5e-style math as
+   * the other editions.
+   */
+  homebrewOnly?: boolean;
 };
 
-// The 9 standard alignments shared across D&D editions (not ruleset-specific
+// The 9 standard alignments shared across editions (not ruleset-specific
 // content, just a generic roleplay axis) -- used by onboarding's alignment
 // picker and Edit's alignment field for every ruleset.
 export const ALIGNMENTS = [
@@ -428,6 +483,9 @@ export const ALIGNMENTS = [
 ] as const;
 
 export const CUSTOM_OPTION_ID = "custom";
+
+/** Ruleset id of the fully-homebrew ruleset (see `RulesetCatalog.homebrewOnly`). */
+export const HOMEBREW_RULESET = "homebrew";
 
 // Used when the player types their own race/class instead of picking one
 // from the catalog -- gives the HP/stat calculators sane generic defaults.

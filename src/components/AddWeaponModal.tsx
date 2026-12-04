@@ -77,8 +77,8 @@ function AddWeaponModalForm({
 }: Omit<AddWeaponModalProps, "visible">) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { iconsEnabled, iconStyle } = useIconSettings();
-  const swordIcon = iconsEnabled ? getCampaignItemIcon(iconStyle, "sword") : undefined;
+  const { iconsEnabled } = useIconSettings();
+  const swordIcon = iconsEnabled ? getCampaignItemIcon("sword") : undefined;
   const [mode, setMode] = useState<"catalog" | "custom">("catalog");
   const [categoryFilter, setCategoryFilter] = useState<"All" | "Owned" | WeaponCategory>("All");
 

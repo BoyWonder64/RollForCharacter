@@ -5,7 +5,7 @@ const STORAGE_KEY = "rollforcharacter.dmMode";
 const EDITION_STORAGE_KEY = "rollforcharacter.dmEdition";
 
 /**
- * Which D&D edition DM mode shows content from. The values match the
+ * Which rules edition DM mode shows content from. The values match the
  * `sourceKey` on the seeded monster catalog ("srd-2014" / "srd-2024");
  * "all" shows both. Homebrew content is never filtered out.
  */
@@ -32,12 +32,13 @@ type DmModeContextValue = {
 const DmModeContext = createContext<DmModeContextValue | null>(null);
 
 export function DmModeProvider({ children }: { children: React.ReactNode }) {
-  const [dmMode, setDmModeState] = useState(false);
+  // On by default; only an explicit "false" saved from Settings turns it off.
+  const [dmMode, setDmModeState] = useState(true);
   const [dmEdition, setDmEditionState] = useState<DmEdition>("all");
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((stored) => {
-      if (stored === "true") setDmModeState(true);
+      if (stored === "false") setDmModeState(false);
     });
     AsyncStorage.getItem(EDITION_STORAGE_KEY).then((stored) => {
       if (stored === "all" || stored === "srd-2014" || stored === "srd-2024") {

@@ -52,7 +52,7 @@ function HpDeltaModalForm({
 }: Omit<HpDeltaModalProps, "visible">) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { iconsEnabled, iconStyle } = useIconSettings();
+  const { iconsEnabled } = useIconSettings();
   const [amountText, setAmountText] = useState("");
   const [critical, setCritical] = useState(false);
 
@@ -64,7 +64,7 @@ function HpDeltaModalForm({
 
   const title = mode === "damage" ? "Take Damage" : "Heal";
   const titleIcon = iconsEnabled
-    ? getCampaignItemIcon(iconStyle, mode === "damage" ? "sword" : "potion")
+    ? getCampaignItemIcon(mode === "damage" ? "sword" : "potion")
     : undefined;
 
   return (

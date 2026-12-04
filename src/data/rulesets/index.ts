@@ -19,7 +19,7 @@ import { SKILLS_35E } from "./3.5e/skills";
 import { WEAPONS_35E } from "./3.5e/weapons";
 import { ARMOR_35E } from "./3.5e/armor";
 import { SRD_LANGUAGES } from "./sharedLanguages";
-import type { RulesetCatalog } from "./types";
+import { HOMEBREW_RULESET, type RulesetCatalog } from "./types";
 import { withPactMagic } from "./warlockPactMagic";
 
 // Every ruleset the app supports is registered here; onboarding's ruleset
@@ -71,9 +71,35 @@ export const RULESETS: Record<string, RulesetCatalog> = {
     weapons: WEAPONS_35E,
     armor: ARMOR_35E,
   },
+  // Fully homebrew: no built-in content, everything comes from the player's
+  // homebrew library or the "Custom…" builders (see `homebrewOnly`). Skills
+  // are the generic six-ability list so checks and the roller still work;
+  // languages are free text (no catalog), same as 3.5e.
+  [HOMEBREW_RULESET]: {
+    id: HOMEBREW_RULESET,
+    label: "Homebrew",
+    races: [],
+    classes: [],
+    classProgressions: [],
+    spells: [],
+    skills: SKILLS_5E,
+    weapons: [],
+    armor: [],
+    homebrewOnly: true,
+  },
 };
 
 export const DEFAULT_RULESET = "5e-2024";
+
+export function isHomebrewRuleset(ruleset: string | null | undefined): boolean {
+  return ruleset === HOMEBREW_RULESET;
+}
+
+/** The ruleset list's one-line description (content counts, or what Homebrew means). */
+export function describeRuleset(rs: RulesetCatalog): string {
+  if (rs.homebrewOnly) return "Build everything yourself: your homebrew library, custom races and classes, and house rules";
+  return `${rs.classes.length} classes · ${rs.races.length} races · ${rs.spells.length} spells`;
+}
 
 export function getRulesetCatalog(ruleset: string): RulesetCatalog {
   return RULESETS[ruleset] ?? RULESETS[DEFAULT_RULESET];
@@ -105,6 +131,7 @@ export type {
 export {
   ALIGNMENTS,
   CUSTOM_OPTION_ID,
+  HOMEBREW_RULESET,
   CUSTOM_RACE_FALLBACK,
   CUSTOM_CLASS_FALLBACK,
 } from "./types";
